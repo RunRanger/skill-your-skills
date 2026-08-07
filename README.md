@@ -17,7 +17,9 @@ mit Lichtblitz, Funkenschweifen und Nachzündern. Das neue Level erscheint
 bildschirmfüllend, fliegt nach oben und sprengt das alte Level aus dem Header.
 Konfetti und Raketen laufen genau so lange wie die Musik.
 
-**Coach** — `/coach`, ebenfalls ohne Login.
+**Coach** — `/coach`, ebenfalls ohne Login. Bewusst nicht verlinkt: die
+Startseite und jede unbekannte Adresse zeigen nur „Kein Nutzer gefunden“, damit
+der Bereich nicht durch bloßes Aufrufen der Domain gefunden wird.
 
 - *Anfragen*: Inbox mit Live-Updates (Appwrite Realtime), Bestätigen/Ablehnen mit Notiz
 - *Athleten*: anlegen (optional mit Template als Erst-Entwurf), Link kopieren, Baum bearbeiten, Bestätigungen zurücknehmen

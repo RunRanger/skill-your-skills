@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
+import { NotFoundView } from './features/NotFoundView';
 import { AthleteView } from './features/athlete/AthleteView';
 import { AthleteEditorPage } from './features/coach/AthleteEditorPage';
 import { AthletesPage } from './features/coach/AthletesPage';
@@ -10,7 +11,7 @@ import { TemplatesPage } from './features/coach/TemplatesPage';
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/coach" replace />} />
+      <Route path="/" element={<NotFoundView />} />
 
       {/* Athletenansicht: kein Login, Zugang nur ueber den geheimen Token in der URL. */}
       <Route path="/a/:token" element={<AthleteView />} />
@@ -23,7 +24,7 @@ export default function App() {
         <Route path="templates/:id" element={<TemplateEditorPage />} />
       </Route>
 
-      <Route path="*" element={<Navigate to="/coach" replace />} />
+      <Route path="*" element={<NotFoundView />} />
     </Routes>
   );
 }
