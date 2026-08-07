@@ -1,0 +1,21 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+/* React Flow an das dunkle Theme angleichen */
+.react-flow__controls-button {
+  background: #131a2a;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  fill: #e5e7eb;
+}
+
+.react-flow__controls-button:hover {
+  background: #1c2740;
+}
+
+.react-flow__node {
+  cursor: pointer;
+}

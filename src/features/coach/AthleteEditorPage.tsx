@@ -1,0 +1,200 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  IconButton,
+  MenuItem,
+  Paper,
+  Stack,
+  TextField,
+  Tooltip,
+  Typography,
+  alpha,
+} from '@mui/material';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
+import SaveIcon from '@mui/icons-material/Save';
+import UndoIcon from '@mui/icons-material/Undo';
+import { useBackend } from '../../data/backendContext';
+import { useQuery } from '../../data/hooks';
+import { computeProgress } from '../../domain/graph';
+import type { Athlete, SkillGraph } from '../../domain/types';
+import { TreeEditor } from './TreeEditor';
+import { ACCENT_COLORS, athleteLink } from './athleteMeta';
+
+interface Draft {
+  name: string;
+  emoji: string;
+  accentColor: string;
+  graph: SkillGraph;
+}
+
+const toDraft = (athlete: Athlete): Draft => ({
+  name: athlete.name,
+  emoji: athlete.emoji,
+  accentColor: athlete.accentColor,
+  graph: athlete.graph,
+});
+
+export function AthleteEditorPage() {
+  const { id = '' } = useParams();
+  const navigate = useNavigate();
+  const { backend, reload } = useBackend();
+
+  const athleteQuery = useQuery((b) => b.getAthlete(id), [id]);
+  const athlete = athleteQuery.data;
+  const requestsQuery = useQuery(
+    (b) => (athlete ? b.listRequests({ athleteId: athlete.id }) : Promise.resolve([])),
+    [athlete?.id],
+  );
+  const requests = useMemo(() => requestsQuery.data ?? [], [requestsQuery.data]);
+
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const loadedFor = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!athlete || loadedFor.current === athlete.id) return;
+    loadedFor.current = athlete.id;
+    setDraft(toDraft(athlete));
+  }, [athlete]);
+
+  if (athleteQuery.loading && !athlete) return <CircularProgress />;
+  if (!athlete || !draft) return <Alert severity="error">Athlet nicht gefunden.</Alert>;
+
+  const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(athlete));
+  const progress = computeProgress(athlete, requests);
+  const doneSkills = athlete.graph.nodes.filter((n) => athlete.completed[n.id]);
+
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await backend.updateAthlete(athlete.id, draft);
+      loadedFor.current = null;
+      reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const revoke = async (nodeId: string) => {
+    const completed = { ...athlete.completed };
+    delete completed[nodeId];
+    await backend.updateAthlete(athlete.id, { completed });
+    reload();
+  };
+
+  const link = athleteLink(athlete);
+
+  return (
+    <Stack spacing={2}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        <Button startIcon={<ArrowBackIcon />} onClick={() => navigate('/coach/athleten')}>
+          Athleten
+        </Button>
+        <Box sx={{ flex: 1 }} />
+        {dirty && <Chip size="small" color="warning" label="Ungespeicherte Änderungen" />}
+        <Button variant="contained" startIcon={<SaveIcon />} disabled={!dirty || saving} onClick={save}>
+          Speichern
+        </Button>
+      </Stack>
+
+      {error && <Alert severity="error">{error}</Alert>}
+
+      <Paper variant="outlined" sx={{ p: 2, borderRadius: 3, borderColor: alpha('#fff', 0.1) }}>
+        <Stack spacing={2}>
+          <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ alignItems: { md: 'center' } }}>
+            <TextField
+              label="Name"
+              size="small"
+              value={draft.name}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              label="Avatar"
+              size="small"
+              value={draft.emoji}
+              onChange={(e) => setDraft({ ...draft, emoji: e.target.value })}
+              sx={{ width: 100 }}
+            />
+            <TextField
+              select
+              label="Akzentfarbe"
+              size="small"
+              value={draft.accentColor}
+              onChange={(e) => setDraft({ ...draft, accentColor: e.target.value })}
+              sx={{ width: 170 }}
+            >
+              {ACCENT_COLORS.map((color) => (
+                <MenuItem key={color} value={color}>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                    <Box sx={{ width: 16, height: 16, borderRadius: '50%', bgcolor: color }} />
+                    <span>{color}</span>
+                  </Stack>
+                </MenuItem>
+              ))}
+            </TextField>
+            <Chip label={`Level ${progress.level}`} color="primary" />
+          </Stack>
+
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            <TextField
+              label="Athleten-Link (kein Login nötig)"
+              size="small"
+              value={link}
+              slotProps={{ input: { readOnly: true } }}
+              fullWidth
+            />
+            <Tooltip title="Kopieren">
+              <IconButton onClick={() => navigator.clipboard.writeText(link)}>
+                <ContentCopyIcon />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Öffnen">
+              <IconButton onClick={() => window.open(`/a/${athlete.token}`, '_blank')}>
+                <OpenInNewIcon />
+              </IconButton>
+            </Tooltip>
+          </Stack>
+
+          {doneSkills.length > 0 && (
+            <Box>
+              <Typography variant="caption" color="text.secondary">
+                Bestätigte Skills — Klick auf das Symbol nimmt die Bestätigung zurück
+              </Typography>
+              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mt: 0.5 }}>
+                {doneSkills.map((skill) => (
+                  <Chip
+                    key={skill.id}
+                    color="success"
+                    variant="outlined"
+                    label={`${skill.emoji} ${skill.title}`}
+                    onDelete={() => revoke(skill.id)}
+                    deleteIcon={<UndoIcon />}
+                  />
+                ))}
+              </Stack>
+            </Box>
+          )}
+        </Stack>
+      </Paper>
+
+      <Typography variant="h6">Skill-Tree von {athlete.name}</Typography>
+      <TreeEditor
+        graph={draft.graph}
+        accentColor={draft.accentColor}
+        onChange={(graph) => setDraft({ ...draft, graph })}
+      />
+    </Stack>
+  );
+}
