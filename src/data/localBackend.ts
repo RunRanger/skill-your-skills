@@ -6,18 +6,26 @@ import type {
   NewTemplate,
   SkillRequest,
   SkillTemplate,
+  Team,
 } from '../domain/types';
 import { newId, newToken, type Backend, type ChangeTopic } from './backend';
 
 const STORAGE_KEY = 'skill-your-skills.db.v1';
 
 interface Db {
+  teams: Team[];
   templates: SkillTemplate[];
   athletes: Athlete[];
   requests: SkillRequest[];
 }
 
-const emptyDb = (): Db => ({ templates: [], athletes: [], requests: [] });
+const emptyDb = (): Db => ({ teams: [], templates: [], athletes: [], requests: [] });
+
+/** In Appwrite legt der Coach die Teams selbst an — lokal brauchen wir Beispiele. */
+const seedTeams: Omit<Team, 'id' | 'updatedAt'>[] = [
+  { name: 'Turnen Jugend', description: 'Trainingsgruppe Dienstag & Donnerstag', emoji: '🤸', accentColor: '#7c4dff' },
+  { name: 'Calisthenics Park', description: 'Offene Gruppe, Samstag vormittags', emoji: '💪', accentColor: '#38bdf8' },
+];
 
 /**
  * Fallback-Backend ohne Server: haelt alles im localStorage und synchronisiert
@@ -56,13 +64,23 @@ export class LocalBackend implements Backend {
 
   async init() {
     const db = this.read();
-    if (db.templates.length) return;
-    db.templates = seedTemplates.map((t) => ({
-      ...t,
-      id: newId(),
-      updatedAt: new Date().toISOString(),
-    }));
+    if (db.templates.length && db.teams.length) return;
+    const updatedAt = new Date().toISOString();
+    if (!db.templates.length) {
+      db.templates = seedTemplates.map((t) => ({ ...t, id: newId(), updatedAt }));
+    }
+    if (!db.teams.length) {
+      db.teams = seedTeams.map((t) => ({ ...t, id: newId(), updatedAt }));
+    }
     this.write(db, 'templates');
+  }
+
+  async listTeams() {
+    return [...this.read().teams].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async getTeam(id: string) {
+    return this.read().teams.find((t) => t.id === id) ?? null;
   }
 
   async listTemplates() {
@@ -96,8 +114,10 @@ export class LocalBackend implements Backend {
     this.write(db, 'templates');
   }
 
-  async listAthletes() {
-    return this.read().athletes;
+  async listAthletes(filter?: { teamId?: string }) {
+    const athletes = this.read().athletes;
+    if (filter?.teamId === undefined) return athletes;
+    return athletes.filter((a) => (a.teamId ?? '') === filter.teamId);
   }
 
   async getAthlete(id: string) {
@@ -112,6 +132,7 @@ export class LocalBackend implements Backend {
     const db = this.read();
     const athlete: Athlete = {
       ...input,
+      teamId: input.teamId ?? '',
       token: input.token || newToken(),
       id: newId(),
       updatedAt: new Date().toISOString(),
@@ -137,11 +158,15 @@ export class LocalBackend implements Backend {
     this.write(db, 'athletes');
   }
 
-  async listRequests(filter?: { athleteId?: string }) {
+  async listRequests(filter?: { athleteId?: string; athleteIds?: string[] }) {
     const requests = this.read().requests;
-    const filtered = filter?.athleteId
-      ? requests.filter((r) => r.athleteId === filter.athleteId)
-      : requests;
+    let filtered = requests;
+    if (filter?.athleteId) {
+      filtered = requests.filter((r) => r.athleteId === filter.athleteId);
+    } else if (filter?.athleteIds) {
+      const ids = new Set(filter.athleteIds);
+      filtered = requests.filter((r) => ids.has(r.athleteId));
+    }
     return [...filtered].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 

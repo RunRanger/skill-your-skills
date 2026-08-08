@@ -23,10 +23,12 @@ import { useBackend } from '../../data/backendContext';
 import { useQuery } from '../../data/hooks';
 import { emptyGraph } from '../../domain/graph';
 import type { SkillTemplate } from '../../domain/types';
+import { useTeamRoute } from './teamRouting';
 
 export function TemplatesPage() {
   const { backend, reload } = useBackend();
   const navigate = useNavigate();
+  const { base } = useTeamRoute();
   const templatesQuery = useQuery((b) => b.listTemplates(), []);
   const templates = templatesQuery.data ?? [];
 
@@ -47,7 +49,7 @@ export function TemplatesPage() {
       setDialogOpen(false);
       setName('');
       setDescription('');
-      navigate(`/coach/templates/${template.id}`);
+      navigate(`${base}/templates/${template.id}`);
     } finally {
       setBusy(false);
     }
@@ -106,7 +108,7 @@ export function TemplatesPage() {
               <Button
                 size="small"
                 startIcon={<EditIcon />}
-                onClick={() => navigate(`/coach/templates/${template.id}`)}
+                onClick={() => navigate(`${base}/templates/${template.id}`)}
               >
                 Bearbeiten
               </Button>

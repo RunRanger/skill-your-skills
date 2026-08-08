@@ -14,7 +14,8 @@ import {
   type NodeChange,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Box, alpha } from '@mui/material';
+import { Box, alpha, useMediaQuery } from '@mui/material';
+import type { Theme } from '@mui/material/styles';
 import { SkillNodeCard, type SkillFlowNode } from './SkillNodeCard';
 import { canConnect, edgeId } from '../../domain/graph';
 import { skillColors } from '../../theme';
@@ -89,6 +90,10 @@ function CanvasInner({
     [graph, states, mode, accentColor, highlighted],
   );
   const flowEdges = useMemo(() => toFlowEdges(graph, states), [graph, states]);
+
+  // Auf kleinen Displays frisst die Minimap zu viel von der ohnehin knappen
+  // Flaeche und liegt beim Wischen im Weg.
+  const compact = useMediaQuery((t: Theme) => t.breakpoints.down('md'));
 
   const [nodes, setNodes, onNodesChangeBase] = useNodesState<SkillFlowNode>(flowNodes);
   const [edges, setEdges, onEdgesChangeBase] = useEdgesState<Edge>(flowEdges);
@@ -192,7 +197,7 @@ function CanvasInner({
     >
       <Background variant={BackgroundVariant.Dots} gap={26} size={1.4} color="rgba(255,255,255,0.12)" />
       <Controls showInteractive={false} />
-      {minimap && (
+      {minimap && !compact && (
         <MiniMap
           pannable
           zoomable

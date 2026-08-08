@@ -3,6 +3,7 @@ import {
   DATABASE_ID,
   TABLE_ATHLETES,
   TABLE_REQUESTS,
+  TABLE_TEAMS,
   TABLE_TEMPLATES,
   client,
   tablesDB,
@@ -18,6 +19,7 @@ import type {
   SkillGraph,
   SkillRequest,
   SkillTemplate,
+  Team,
 } from '../domain/types';
 import { newToken, type Backend, type ChangeTopic } from './backend';
 
@@ -52,10 +54,22 @@ function toTemplate(row: Row): SkillTemplate {
   };
 }
 
+function toTeam(row: Row): Team {
+  return {
+    id: row.$id,
+    name: (row.name as string) ?? '',
+    description: (row.description as string) ?? '',
+    emoji: (row.emoji as string) || '🏆',
+    accentColor: (row.accentColor as string) || '#7c4dff',
+    updatedAt: row.$updatedAt,
+  };
+}
+
 function toAthlete(row: Row): Athlete {
   return {
     id: row.$id,
     name: (row.name as string) ?? '',
+    teamId: (row.teamId as string) ?? '',
     token: (row.token as string) ?? '',
     accentColor: (row.accentColor as string) || '#7c4dff',
     emoji: (row.emoji as string) || '🏅',
@@ -115,6 +129,24 @@ export class AppwriteBackend implements Backend {
     }
   }
 
+  async listTeams() {
+    const rows = await listAll(TABLE_TEAMS, [Query.orderAsc('name')]);
+    return rows.map(toTeam);
+  }
+
+  async getTeam(id: string) {
+    try {
+      const row = await tablesDB.getRow({
+        databaseId: DATABASE_ID,
+        tableId: TABLE_TEAMS,
+        rowId: id,
+      });
+      return toTeam(row);
+    } catch {
+      return null;
+    }
+  }
+
   async listTemplates() {
     const rows = await listAll(TABLE_TEMPLATES, [Query.orderDesc('$updatedAt')]);
     return rows.map(toTemplate);
@@ -165,8 +197,16 @@ export class AppwriteBackend implements Backend {
     await tablesDB.deleteRow({ databaseId: DATABASE_ID, tableId: TABLE_TEMPLATES, rowId: id });
   }
 
-  async listAthletes() {
-    const rows = await listAll(TABLE_ATHLETES, [Query.orderDesc('$updatedAt')]);
+  async listAthletes(filter?: { teamId?: string }) {
+    const queries = [Query.orderDesc('$updatedAt')];
+    if (filter?.teamId) {
+      queries.unshift(Query.equal('teamId', filter.teamId));
+    } else if (filter?.teamId === '') {
+      // Athleten aus der Zeit vor den Teams haben teamId = null, neue "" —
+      // beide gehoeren in den Bereich "Ohne Team".
+      queries.unshift(Query.or([Query.equal('teamId', ''), Query.isNull('teamId')]));
+    }
+    const rows = await listAll(TABLE_ATHLETES, queries);
     return rows.map(toAthlete);
   }
 
@@ -199,6 +239,7 @@ export class AppwriteBackend implements Backend {
       rowId: ID.unique(),
       data: {
         name: input.name,
+        teamId: input.teamId ?? '',
         token: input.token || newToken(),
         accentColor: input.accentColor,
         emoji: input.emoji,
@@ -212,6 +253,7 @@ export class AppwriteBackend implements Backend {
   async updateAthlete(id: string, patch: Partial<Omit<Athlete, 'id' | 'updatedAt'>>) {
     const data: Record<string, unknown> = {};
     if (patch.name !== undefined) data.name = patch.name;
+    if (patch.teamId !== undefined) data.teamId = patch.teamId;
     if (patch.token !== undefined) data.token = patch.token;
     if (patch.accentColor !== undefined) data.accentColor = patch.accentColor;
     if (patch.emoji !== undefined) data.emoji = patch.emoji;
@@ -236,9 +278,11 @@ export class AppwriteBackend implements Backend {
     await tablesDB.deleteRow({ databaseId: DATABASE_ID, tableId: TABLE_ATHLETES, rowId: id });
   }
 
-  async listRequests(filter?: { athleteId?: string }) {
+  async listRequests(filter?: { athleteId?: string; athleteIds?: string[] }) {
+    if (filter?.athleteIds && filter.athleteIds.length === 0) return [];
     const queries = [Query.orderDesc('$createdAt')];
     if (filter?.athleteId) queries.unshift(Query.equal('athleteId', filter.athleteId));
+    else if (filter?.athleteIds) queries.unshift(Query.equal('athleteId', filter.athleteIds));
     const rows = await listAll(TABLE_REQUESTS, queries);
     return rows.map(toRequest);
   }
@@ -293,6 +337,7 @@ export class AppwriteBackend implements Backend {
       Channel.tablesdb(DATABASE_ID).table(tableId).row();
 
     const unsubscribes = [
+      client.subscribe(table(TABLE_TEAMS), () => listener('teams')),
       client.subscribe(table(TABLE_TEMPLATES), () => listener('templates')),
       client.subscribe(table(TABLE_ATHLETES), () => listener('athletes')),
       client.subscribe(table(TABLE_REQUESTS), () => listener('requests')),

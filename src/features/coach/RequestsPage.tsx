@@ -22,6 +22,7 @@ import InboxIcon from '@mui/icons-material/Inbox';
 import { useBackend } from '../../data/backendContext';
 import { useQuery } from '../../data/hooks';
 import type { SkillRequest } from '../../domain/types';
+import { useTeamRoute } from './teamRouting';
 
 function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -107,8 +108,14 @@ function RequestCard({
 
 export function RequestsPage() {
   const { backend, reload } = useBackend();
-  const requestsQuery = useQuery((b) => b.listRequests(), []);
-  const athletesQuery = useQuery((b) => b.listAthletes(), []);
+  const { teamId, base } = useTeamRoute();
+
+  const athletesQuery = useQuery((b) => b.listAthletes({ teamId }), [teamId]);
+  const athleteIds = useMemo(
+    () => (athletesQuery.data ?? []).map((a) => a.id),
+    [athletesQuery.data],
+  );
+  const requestsQuery = useQuery((b) => b.listRequests({ athleteIds }), [athleteIds.join('|')]);
   const requests = useMemo(() => requestsQuery.data ?? [], [requestsQuery.data]);
 
   const pending = requests.filter((r) => r.status === 'pending');
@@ -135,7 +142,7 @@ export function RequestsPage() {
             <>
               {' '}
               Leg zuerst einen{' '}
-              <Link component={RouterLink} to="/coach/athleten">
+              <Link component={RouterLink} to={`${base}/athleten`}>
                 Athleten
               </Link>{' '}
               an und schick ihm seinen Link.

@@ -5,6 +5,7 @@ export const APPWRITE_ENDPOINT =
 export const APPWRITE_PROJECT_ID = import.meta.env.VITE_APPWRITE_PROJECT_ID ?? '';
 export const DATABASE_ID = import.meta.env.VITE_APPWRITE_DATABASE_ID ?? 'skillyourskills';
 
+export const TABLE_TEAMS = 'teams';
 export const TABLE_TEMPLATES = 'templates';
 export const TABLE_ATHLETES = 'athletes';
 export const TABLE_REQUESTS = 'requests';

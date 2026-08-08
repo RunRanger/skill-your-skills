@@ -26,6 +26,19 @@ export interface SkillGraph {
   edges: SkillEdge[];
 }
 
+/**
+ * Teams werden manuell in Appwrite angelegt — die App liest sie nur.
+ * Deshalb gibt es dafuer bewusst kein CRUD im Coach-Bereich.
+ */
+export interface Team {
+  id: string;
+  name: string;
+  description: string;
+  emoji: string;
+  accentColor: string;
+  updatedAt: string;
+}
+
 export interface SkillTemplate {
   id: string;
   name: string;
@@ -37,6 +50,8 @@ export interface SkillTemplate {
 export interface Athlete {
   id: string;
   name: string;
+  /** Leer = noch keinem Team zugeordnet. */
+  teamId: string;
   /** Geheimer URL-Teil: /a/:token — ersetzt den Login. */
   token: string;
   accentColor: string;

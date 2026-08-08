@@ -26,9 +26,11 @@ import { computeProgress } from '../../domain/graph';
 import type { Athlete, SkillGraph } from '../../domain/types';
 import { TreeEditor } from './TreeEditor';
 import { ACCENT_COLORS, athleteLink } from './athleteMeta';
+import { coachPath, useTeamRoute } from './teamRouting';
 
 interface Draft {
   name: string;
+  teamId: string;
   emoji: string;
   accentColor: string;
   graph: SkillGraph;
@@ -36,6 +38,7 @@ interface Draft {
 
 const toDraft = (athlete: Athlete): Draft => ({
   name: athlete.name,
+  teamId: athlete.teamId ?? '',
   emoji: athlete.emoji,
   accentColor: athlete.accentColor,
   graph: athlete.graph,
@@ -46,8 +49,11 @@ export function AthleteEditorPage() {
   const navigate = useNavigate();
   const { backend, reload } = useBackend();
 
+  const { base } = useTeamRoute();
   const athleteQuery = useQuery((b) => b.getAthlete(id), [id]);
   const athlete = athleteQuery.data;
+  const teamsQuery = useQuery((b) => b.listTeams(), []);
+  const teams = useMemo(() => teamsQuery.data ?? [], [teamsQuery.data]);
   const requestsQuery = useQuery(
     (b) => (athlete ? b.listRequests({ athleteId: athlete.id }) : Promise.resolve([])),
     [athlete?.id],
@@ -79,6 +85,10 @@ export function AthleteEditorPage() {
       await backend.updateAthlete(athlete.id, draft);
       loadedFor.current = null;
       reload();
+      // Nach einem Teamwechsel liegt der Athlet jetzt woanders — mitziehen.
+      if (draft.teamId !== (athlete.teamId ?? '')) {
+        navigate(coachPath(draft.teamId, `/athleten/${athlete.id}`), { replace: true });
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -98,7 +108,7 @@ export function AthleteEditorPage() {
   return (
     <Stack spacing={2}>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-        <Button startIcon={<ArrowBackIcon />} onClick={() => navigate('/coach/athleten')}>
+        <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(`${base}/athleten`)}>
           Athleten
         </Button>
         <Box sx={{ flex: 1 }} />
@@ -127,6 +137,21 @@ export function AthleteEditorPage() {
               onChange={(e) => setDraft({ ...draft, emoji: e.target.value })}
               sx={{ width: 100 }}
             />
+            <TextField
+              select
+              label="Team"
+              size="small"
+              value={draft.teamId}
+              onChange={(e) => setDraft({ ...draft, teamId: e.target.value })}
+              sx={{ minWidth: 190 }}
+            >
+              <MenuItem value="">Ohne Team</MenuItem>
+              {teams.map((team) => (
+                <MenuItem key={team.id} value={team.id}>
+                  {team.emoji} {team.name}
+                </MenuItem>
+              ))}
+            </TextField>
             <TextField
               select
               label="Akzentfarbe"

@@ -41,6 +41,18 @@ const OPEN_PERMISSIONS = [
 
 const TABLES = [
   {
+    // Teams werden von Hand in der Appwrite Console angelegt — die App liest sie nur.
+    id: 'teams',
+    name: 'Teams',
+    columns: [
+      { key: 'name', type: 'string', size: 128, required: true },
+      { key: 'description', type: 'string', size: 1000, required: false },
+      { key: 'emoji', type: 'string', size: 16, required: false },
+      { key: 'accentColor', type: 'string', size: 16, required: false },
+    ],
+    indexes: [],
+  },
+  {
     id: 'templates',
     name: 'Skill-Tree Templates',
     columns: [
@@ -55,13 +67,17 @@ const TABLES = [
     name: 'Athleten',
     columns: [
       { key: 'name', type: 'string', size: 128, required: true },
+      { key: 'teamId', type: 'string', size: 64, required: false },
       { key: 'token', type: 'string', size: 64, required: true },
       { key: 'accentColor', type: 'string', size: 16, required: false },
       { key: 'emoji', type: 'string', size: 16, required: false },
       { key: 'graph', type: 'text', required: false },
       { key: 'completed', type: 'text', required: false },
     ],
-    indexes: [{ key: 'token_unique', type: TablesDBIndexType.Unique, columns: ['token'] }],
+    indexes: [
+      { key: 'token_unique', type: TablesDBIndexType.Unique, columns: ['token'] },
+      { key: 'team_idx', type: TablesDBIndexType.Key, columns: ['teamId'] },
+    ],
   },
   {
     id: 'requests',

@@ -21,6 +21,12 @@ Konfetti und Raketen laufen genau so lange wie die Musik.
 Startseite und jede unbekannte Adresse zeigen nur „Kein Nutzer gefunden“, damit
 der Bereich nicht durch bloßes Aufrufen der Domain gefunden wird.
 
+Einstieg ist die **Teamübersicht** unter `/coach`; ein Klick öffnet den
+Arbeitsbereich des Teams unter `/coach/:teamId`. Athleten gehören zu genau einem
+Team, Anfragen-Inbox und Athletenliste zeigen nur dieses Team. Athleten ohne
+Zuordnung landen im Bereich `/coach/ohne-team`, damit sie nicht verschwinden;
+im Athleten-Editor lässt sich das Team per Dropdown ändern.
+
 - *Anfragen*: Inbox mit Live-Updates (Appwrite Realtime), Bestätigen/Ablehnen mit Notiz
 - *Athleten*: anlegen (optional mit Template als Erst-Entwurf), Link kopieren, Baum bearbeiten, Bestätigungen zurücknehmen
 - *Templates*: Skill-Tree-Vorlagen anlegen, bearbeiten, duplizieren, löschen
@@ -46,10 +52,14 @@ Anlegen der Datenbank fehlt nur ein Server-API-Key:
 npm run setup:appwrite
 ```
 
-Das Skript legt Datenbank, Tabellen (`templates`, `athletes`, `requests`),
-Spalten und Indizes an und ist idempotent — es lässt sich gefahrlos wiederholen.
-Die drei Beispiel-Templates (Calisthenics, Handstand, Laufen) legt die App beim
-ersten Start selbst an.
+Das Skript legt Datenbank, Tabellen (`teams`, `templates`, `athletes`,
+`requests`), Spalten und Indizes an und ist idempotent — es lässt sich gefahrlos
+wiederholen. Die drei Beispiel-Templates (Calisthenics, Handstand, Laufen) legt
+die App beim ersten Start selbst an.
+
+**Teams werden von Hand gepflegt** — die App liest sie nur. In der Appwrite
+Console: Datenbank `skillyourskills` → Tabelle `teams` → Zeile anlegen mit
+`name` (Pflicht), `description`, `emoji` und `accentColor` (Hex, z. B. `#38bdf8`).
 
 ```bash
 npm run dev

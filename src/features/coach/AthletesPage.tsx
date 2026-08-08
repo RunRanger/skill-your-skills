@@ -33,16 +33,19 @@ import { useQuery } from '../../data/hooks';
 import { computeProgress, emptyGraph } from '../../domain/graph';
 import type { Athlete } from '../../domain/types';
 import { ACCENT_COLORS, ATHLETE_EMOJIS, athleteLink } from './athleteMeta';
+import { useTeamRoute } from './teamRouting';
 
 export function AthletesPage() {
   const { backend, reload } = useBackend();
   const navigate = useNavigate();
 
-  const athletesQuery = useQuery((b) => b.listAthletes(), []);
+  const { teamId, base } = useTeamRoute();
+  const athletesQuery = useQuery((b) => b.listAthletes({ teamId }), [teamId]);
   const templatesQuery = useQuery((b) => b.listTemplates(), []);
-  const requestsQuery = useQuery((b) => b.listRequests(), []);
   const athletes = useMemo(() => athletesQuery.data ?? [], [athletesQuery.data]);
   const templates = templatesQuery.data ?? [];
+  const athleteIds = useMemo(() => athletes.map((a) => a.id), [athletes]);
+  const requestsQuery = useQuery((b) => b.listRequests({ athleteIds }), [athleteIds.join('|')]);
   const requests = useMemo(() => requestsQuery.data ?? [], [requestsQuery.data]);
 
   const [open, setOpen] = useState(false);
@@ -59,6 +62,7 @@ export function AthletesPage() {
       const template = templates.find((t) => t.id === templateId);
       const athlete = await backend.createAthlete({
         name: name.trim() || 'Namenlos',
+        teamId,
         emoji,
         accentColor,
         graph: template ? template.graph : emptyGraph(),
@@ -67,7 +71,7 @@ export function AthletesPage() {
       reload();
       setOpen(false);
       setName('');
-      navigate(`/coach/athleten/${athlete.id}`);
+      navigate(`${base}/athleten/${athlete.id}`);
     } finally {
       setBusy(false);
     }
@@ -153,7 +157,7 @@ export function AthletesPage() {
                 />
               </CardContent>
               <CardActions>
-                <Button size="small" startIcon={<EditIcon />} onClick={() => navigate(`/coach/athleten/${athlete.id}`)}>
+                <Button size="small" startIcon={<EditIcon />} onClick={() => navigate(`${base}/athleten/${athlete.id}`)}>
                   Baum
                 </Button>
                 <Tooltip title="Athleten-Link kopieren">

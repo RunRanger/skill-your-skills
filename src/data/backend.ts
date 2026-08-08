@@ -5,14 +5,19 @@ import type {
   NewTemplate,
   SkillRequest,
   SkillTemplate,
+  Team,
 } from '../domain/types';
 
-export type ChangeTopic = 'templates' | 'athletes' | 'requests';
+export type ChangeTopic = 'teams' | 'templates' | 'athletes' | 'requests';
 
 export interface Backend {
   readonly kind: 'appwrite' | 'local';
   /** Legt Seed-Daten an, wenn noch nichts existiert. */
   init(): Promise<void>;
+
+  /** Teams werden ausserhalb der App gepflegt, deshalb nur lesend. */
+  listTeams(): Promise<Team[]>;
+  getTeam(id: string): Promise<Team | null>;
 
   listTemplates(): Promise<SkillTemplate[]>;
   getTemplate(id: string): Promise<SkillTemplate | null>;
@@ -20,14 +25,19 @@ export interface Backend {
   updateTemplate(id: string, patch: Partial<NewTemplate>): Promise<SkillTemplate>;
   deleteTemplate(id: string): Promise<void>;
 
-  listAthletes(): Promise<Athlete[]>;
+  listAthletes(filter?: { teamId?: string }): Promise<Athlete[]>;
   getAthlete(id: string): Promise<Athlete | null>;
   getAthleteByToken(token: string): Promise<Athlete | null>;
   createAthlete(input: NewAthlete): Promise<Athlete>;
   updateAthlete(id: string, patch: Partial<Omit<Athlete, 'id' | 'updatedAt'>>): Promise<Athlete>;
   deleteAthlete(id: string): Promise<void>;
 
-  listRequests(filter?: { athleteId?: string }): Promise<SkillRequest[]>;
+  /**
+   * `athleteIds` filtert die Inbox auf ein Team. Bewusst ueber die Athleten und
+   * nicht ueber eine teamId an der Anfrage: so bleiben Anfragen sichtbar, die
+   * vor der Team-Einfuehrung entstanden sind.
+   */
+  listRequests(filter?: { athleteId?: string; athleteIds?: string[] }): Promise<SkillRequest[]>;
   createRequest(input: NewRequest): Promise<SkillRequest>;
   /** Bestaetigen schreibt zusaetzlich den Skill in `athlete.completed`. */
   resolveRequest(

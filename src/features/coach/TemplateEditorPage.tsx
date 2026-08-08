@@ -18,6 +18,7 @@ import { useBackend } from '../../data/backendContext';
 import { useQuery } from '../../data/hooks';
 import type { SkillGraph, SkillTemplate } from '../../domain/types';
 import { TreeEditor } from './TreeEditor';
+import { useTeamRoute } from './teamRouting';
 
 interface Draft {
   name: string;
@@ -35,6 +36,7 @@ export function TemplateEditorPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { backend, reload } = useBackend();
+  const { base } = useTeamRoute();
 
   const templateQuery = useQuery((b) => b.getTemplate(id), [id]);
   const template = templateQuery.data;
@@ -74,7 +76,7 @@ export function TemplateEditorPage() {
   return (
     <Stack spacing={2}>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-        <Button startIcon={<ArrowBackIcon />} onClick={() => navigate('/coach/templates')}>
+        <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(`${base}/templates`)}>
           Templates
         </Button>
         <Box sx={{ flex: 1 }} />
