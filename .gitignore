@@ -12,8 +12,13 @@ dist
 dist-ssr
 *.local
 
-# Enthaelt den Appwrite-API-Key
+# Enthaelt Zugangsdaten
 .env
+.env.*.bak
+serviceAccountKey.json
+
+# Firebase CLI
+.firebase/
 
 # Editor directories and files
 .vscode/*

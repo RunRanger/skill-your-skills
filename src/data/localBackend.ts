@@ -3,6 +3,7 @@ import type {
   Athlete,
   NewAthlete,
   NewRequest,
+  NewTeam,
   NewTemplate,
   SkillRequest,
   SkillTemplate,
@@ -21,15 +22,15 @@ interface Db {
 
 const emptyDb = (): Db => ({ teams: [], templates: [], athletes: [], requests: [] });
 
-/** In Appwrite legt der Coach die Teams selbst an — lokal brauchen wir Beispiele. */
-const seedTeams: Omit<Team, 'id' | 'updatedAt'>[] = [
+/** Im Admin-Bereich legt der Coach die Teams selbst an — lokal brauchen wir Beispiele. */
+const seedTeams: Omit<Team, 'id' | 'updatedAt' | 'token'>[] = [
   { name: 'Turnen Jugend', description: 'Trainingsgruppe Dienstag & Donnerstag', emoji: '🤸', accentColor: '#7c4dff' },
   { name: 'Calisthenics Park', description: 'Offene Gruppe, Samstag vormittags', emoji: '💪', accentColor: '#38bdf8' },
 ];
 
 /**
  * Fallback-Backend ohne Server: haelt alles im localStorage und synchronisiert
- * offene Tabs ueber einen BroadcastChannel. Wird benutzt, wenn Appwrite nicht
+ * offene Tabs ueber einen BroadcastChannel. Wird benutzt, wenn Firebase nicht
  * konfiguriert oder nicht erreichbar ist.
  */
 export class LocalBackend implements Backend {
@@ -70,7 +71,7 @@ export class LocalBackend implements Backend {
       db.templates = seedTemplates.map((t) => ({ ...t, id: newId(), updatedAt }));
     }
     if (!db.teams.length) {
-      db.teams = seedTeams.map((t) => ({ ...t, id: newId(), updatedAt }));
+      db.teams = seedTeams.map((t) => ({ ...t, id: newId(), token: newToken(), updatedAt }));
     }
     this.write(db, 'templates');
   }
@@ -81,6 +82,44 @@ export class LocalBackend implements Backend {
 
   async getTeam(id: string) {
     return this.read().teams.find((t) => t.id === id) ?? null;
+  }
+
+  async getTeamByToken(token: string) {
+    if (!token) return null;
+    return this.read().teams.find((t) => t.token === token) ?? null;
+  }
+
+  async createTeam(input: NewTeam) {
+    const db = this.read();
+    const team: Team = {
+      ...input,
+      token: input.token || newToken(),
+      id: newId(),
+      updatedAt: new Date().toISOString(),
+    };
+    db.teams.push(team);
+    this.write(db, 'teams');
+    return team;
+  }
+
+  async updateTeam(id: string, patch: Partial<NewTeam>) {
+    const db = this.read();
+    const index = db.teams.findIndex((t) => t.id === id);
+    if (index < 0) throw new Error('Team nicht gefunden');
+    db.teams[index] = { ...db.teams[index], ...patch, updatedAt: new Date().toISOString() };
+    this.write(db, 'teams');
+    return db.teams[index];
+  }
+
+  async deleteTeam(id: string) {
+    const db = this.read();
+    const updatedAt = new Date().toISOString();
+    db.teams = db.teams.filter((t) => t.id !== id);
+    db.athletes = db.athletes.map((a) => (a.teamId === id ? { ...a, teamId: '', updatedAt } : a));
+    this.write(db, 'teams');
+    // Die Athleten haben ihr Team verloren — auch dafuer muessen Views neu laden.
+    this.listeners.forEach((l) => l('athletes'));
+    this.channel?.postMessage('athletes');
   }
 
   async listTemplates() {

@@ -33,13 +33,13 @@ import { useQuery } from '../../data/hooks';
 import { computeProgress, emptyGraph } from '../../domain/graph';
 import type { Athlete } from '../../domain/types';
 import { ACCENT_COLORS, ATHLETE_EMOJIS, athleteLink } from './athleteMeta';
-import { useTeamRoute } from './teamRouting';
+import { useTeamContext } from './teamRouting';
 
 export function AthletesPage() {
   const { backend, reload } = useBackend();
   const navigate = useNavigate();
 
-  const { teamId, base } = useTeamRoute();
+  const { teamId, base } = useTeamContext();
   const athletesQuery = useQuery((b) => b.listAthletes({ teamId }), [teamId]);
   const templatesQuery = useQuery((b) => b.listTemplates(), []);
   const athletes = useMemo(() => athletesQuery.data ?? [], [athletesQuery.data]);

@@ -4,8 +4,8 @@ import {
   AppBar,
   Badge,
   Box,
-  Button,
   Chip,
+  CircularProgress,
   Container,
   Stack,
   Tab,
@@ -14,7 +14,6 @@ import {
   Typography,
   alpha,
 } from '@mui/material';
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import SportsGymnasticsIcon from '@mui/icons-material/SportsGymnastics';
 import CloudDoneIcon from '@mui/icons-material/CloudDone';
 import CloudOffIcon from '@mui/icons-material/CloudOff';
@@ -25,17 +24,26 @@ import { NO_TEAM_SEGMENT, useTeamRoute } from './teamRouting';
 export function CoachLayout() {
   const location = useLocation();
   const { status, error } = useBackend();
-  const { segment, teamId, base } = useTeamRoute();
+  const { segment, base } = useTeamRoute();
   const isOrphanBucket = segment === NO_TEAM_SEGMENT;
 
+  // Der Token in der URL ersetzt den Login: er fuehrt zu genau einem Team, und
+  // wer ihn nicht hat, kommt hier nicht weiter.
   const teamQuery = useQuery(
-    (b) => (isOrphanBucket ? Promise.resolve(null) : b.getTeam(teamId)),
-    [teamId, isOrphanBucket],
+    (b) => (isOrphanBucket ? Promise.resolve(null) : b.getTeamByToken(segment)),
+    [segment, isOrphanBucket],
   );
   const team = teamQuery.data;
+  const teamId = team?.id ?? '';
+  const resolved = isOrphanBucket || Boolean(team);
 
   // Anfragen dieses Teams — ueber seine Athleten, nicht ueber eine teamId an der Anfrage.
-  const athletesQuery = useQuery((b) => b.listAthletes({ teamId }), [teamId]);
+  // Vor dem Aufloesen nicht laden: teamId waere "" und wuerde die Athleten
+  // ohne Team zeigen.
+  const athletesQuery = useQuery(
+    (b) => (resolved ? b.listAthletes({ teamId }) : Promise.resolve([])),
+    [teamId, resolved],
+  );
   const athleteIds = (athletesQuery.data ?? []).map((a) => a.id);
   const requestsQuery = useQuery(
     (b) => b.listRequests({ athleteIds }),
@@ -56,9 +64,9 @@ export function CoachLayout() {
     0,
   );
 
-  const teamName = isOrphanBucket ? 'Ohne Team' : (team?.name ?? '…');
-  const teamEmoji = isOrphanBucket ? '❓' : (team?.emoji ?? '🏆');
   const notFound = !isOrphanBucket && !teamQuery.loading && !team;
+  const teamName = isOrphanBucket ? 'Ohne Team' : notFound ? 'Unbekannter Link' : (team?.name ?? '…');
+  const teamEmoji = isOrphanBucket ? '❓' : notFound ? '🚫' : (team?.emoji ?? '🏆');
 
   return (
     <Box sx={{ minHeight: '100vh' }}>
@@ -73,9 +81,6 @@ export function CoachLayout() {
       >
         <Toolbar sx={{ gap: 1.5 }}>
           <SportsGymnasticsIcon color="primary" />
-          <Button component={Link} to="/coach" size="small" startIcon={<ArrowBackIcon />} color="inherit">
-            Teams
-          </Button>
           <Typography variant="h6" sx={{ fontWeight: 800 }} noWrap>
             {teamEmoji} {teamName}
           </Typography>
@@ -85,9 +90,10 @@ export function CoachLayout() {
             variant="outlined"
             color={status === 'ready' ? 'success' : 'warning'}
             icon={status === 'ready' ? <CloudDoneIcon /> : <CloudOffIcon />}
-            label={status === 'ready' ? 'Appwrite' : 'Lokal (Fallback)'}
+            label={status === 'ready' ? 'Firebase' : 'Lokal (Fallback)'}
           />
         </Toolbar>
+        {!notFound && (
         <Tabs value={active} sx={{ px: 2 }}>
           {tabs.map((tab) => (
             <Tab
@@ -106,24 +112,25 @@ export function CoachLayout() {
             />
           ))}
         </Tabs>
+        )}
       </AppBar>
 
       <Container maxWidth="xl" sx={{ py: 3 }}>
         <Stack spacing={2}>
           {status === 'fallback' && (
             <Alert severity="warning">
-              Appwrite ist nicht erreichbar — die App läuft im lokalen Fallback (nur dieser Browser).
-              {error ? ` Grund: ${error}` : ''} Prüfe `.env` und führe `npm run setup:appwrite` aus.
+              Firebase ist nicht erreichbar — die App läuft im lokalen Fallback (nur dieser Browser).
+              {error ? ` Grund: ${error}` : ''} Prüfe `.env` und führe `npm run setup:firebase` aus.
             </Alert>
           )}
-          {notFound ? (
+          {notFound && (
             <Alert severity="error">
-              Dieses Team gibt es nicht (mehr). Zurück zur{' '}
-              <Link to="/coach">Teamübersicht</Link>.
+              Dieser Team-Link ist ungültig oder wurde zurückgezogen. Frag den Admin nach einem
+              neuen.
             </Alert>
-          ) : (
-            <Outlet />
           )}
+          {!notFound && !resolved && <CircularProgress />}
+          {resolved && <Outlet context={{ teamId, team, base }} />}
         </Stack>
       </Container>
     </Box>

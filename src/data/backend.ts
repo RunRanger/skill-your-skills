@@ -2,6 +2,7 @@ import type {
   Athlete,
   NewAthlete,
   NewRequest,
+  NewTeam,
   NewTemplate,
   SkillRequest,
   SkillTemplate,
@@ -11,13 +12,21 @@ import type {
 export type ChangeTopic = 'teams' | 'templates' | 'athletes' | 'requests';
 
 export interface Backend {
-  readonly kind: 'appwrite' | 'local';
+  readonly kind: 'firebase' | 'local';
   /** Legt Seed-Daten an, wenn noch nichts existiert. */
   init(): Promise<void>;
 
-  /** Teams werden ausserhalb der App gepflegt, deshalb nur lesend. */
+  /**
+   * Die Gesamtliste sieht nur der Admin — Coaches kommen ueber ihren Token an
+   * genau ein Team und erfahren nichts von den anderen.
+   */
   listTeams(): Promise<Team[]>;
   getTeam(id: string): Promise<Team | null>;
+  getTeamByToken(token: string): Promise<Team | null>;
+  createTeam(input: NewTeam): Promise<Team>;
+  updateTeam(id: string, patch: Partial<NewTeam>): Promise<Team>;
+  /** Athleten des Teams bleiben erhalten und landen wieder unter "Ohne Team". */
+  deleteTeam(id: string): Promise<void>;
 
   listTemplates(): Promise<SkillTemplate[]>;
   getTemplate(id: string): Promise<SkillTemplate | null>;

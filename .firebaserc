@@ -1,0 +1,14 @@
+{
+  "projects": {
+    "default": "skill-your-skills"
+  },
+  "targets": {
+    "skill-your-skills": {
+      "hosting": {
+        "main": [
+          "skill-your-skills-main"
+        ]
+      }
+    }
+  }
+}

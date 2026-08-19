@@ -22,7 +22,7 @@ import InboxIcon from '@mui/icons-material/Inbox';
 import { useBackend } from '../../data/backendContext';
 import { useQuery } from '../../data/hooks';
 import type { SkillRequest } from '../../domain/types';
-import { useTeamRoute } from './teamRouting';
+import { useTeamContext } from './teamRouting';
 
 function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -108,7 +108,7 @@ function RequestCard({
 
 export function RequestsPage() {
   const { backend, reload } = useBackend();
-  const { teamId, base } = useTeamRoute();
+  const { teamId, base } = useTeamContext();
 
   const athletesQuery = useQuery((b) => b.listAthletes({ teamId }), [teamId]);
   const athleteIds = useMemo(

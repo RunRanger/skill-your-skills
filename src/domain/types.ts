@@ -27,8 +27,8 @@ export interface SkillGraph {
 }
 
 /**
- * Teams werden manuell in Appwrite angelegt — die App liest sie nur.
- * Deshalb gibt es dafuer bewusst kein CRUD im Coach-Bereich.
+ * Teams werden im Admin-Bereich (`/admin`) gepflegt — der einzige Teil der App
+ * hinter einem echten Login. Der Coach-Bereich liest sie nur.
  */
 export interface Team {
   id: string;
@@ -36,6 +36,8 @@ export interface Team {
   description: string;
   emoji: string;
   accentColor: string;
+  /** Geheimer URL-Teil: /coach/:token — jedes Team hat seinen eigenen Zugang. */
+  token: string;
   updatedAt: string;
 }
 
@@ -89,6 +91,7 @@ export interface AthleteProgress {
   states: Record<string, SkillState>;
 }
 
+export type NewTeam = Omit<Team, 'id' | 'updatedAt' | 'token'> & { token?: string };
 export type NewTemplate = Omit<SkillTemplate, 'id' | 'updatedAt'>;
 export type NewAthlete = Omit<Athlete, 'id' | 'updatedAt' | 'token'> & { token?: string };
 export type NewRequest = Pick<

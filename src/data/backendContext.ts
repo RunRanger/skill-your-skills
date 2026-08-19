@@ -6,7 +6,7 @@ export type BackendStatus = 'loading' | 'ready' | 'fallback';
 export interface BackendContextValue {
   backend: Backend;
   status: BackendStatus;
-  /** Grund fuer den Fallback auf localStorage, falls Appwrite nicht ging. */
+  /** Grund fuer den Fallback auf localStorage, falls Firebase nicht ging. */
   error: string | null;
   reload: () => void;
   /** Erhoeht sich bei jeder Aenderung — Hooks nutzen das als Refetch-Trigger. */

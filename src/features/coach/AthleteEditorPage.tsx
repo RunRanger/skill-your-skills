@@ -26,7 +26,8 @@ import { computeProgress } from '../../domain/graph';
 import type { Athlete, SkillGraph } from '../../domain/types';
 import { TreeEditor } from './TreeEditor';
 import { ACCENT_COLORS, athleteLink } from './athleteMeta';
-import { coachPath, useTeamRoute } from './teamRouting';
+import { useAuth } from '../../auth/authContext';
+import { useTeamContext } from './teamRouting';
 
 interface Draft {
   name: string;
@@ -49,11 +50,23 @@ export function AthleteEditorPage() {
   const navigate = useNavigate();
   const { backend, reload } = useBackend();
 
-  const { base } = useTeamRoute();
+  const { base, team } = useTeamContext();
+  const { status: authStatus } = useAuth();
   const athleteQuery = useQuery((b) => b.getAthlete(id), [id]);
   const athlete = athleteQuery.data;
-  const teamsQuery = useQuery((b) => b.listTeams(), []);
-  const teams = useMemo(() => teamsQuery.data ?? [], [teamsQuery.data]);
+  // Coaches duerfen die Team-Liste nicht lesen — sie sollen von den anderen
+  // Teams gar nichts erfahren. Nur der angemeldete Admin kann umhaengen.
+  const canListTeams = authStatus === 'signed-in';
+  const teamsQuery = useQuery(
+    (b) => (canListTeams ? b.listTeams() : Promise.resolve([])),
+    [canListTeams],
+  );
+  const allTeams = useMemo(() => teamsQuery.data ?? [], [teamsQuery.data]);
+  /** Ohne Admin-Rechte bleibt nur das eigene Team als Auswahl uebrig. */
+  const teams = useMemo(
+    () => (allTeams.length ? allTeams : team ? [team] : []),
+    [allTeams, team],
+  );
   const requestsQuery = useQuery(
     (b) => (athlete ? b.listRequests({ athleteId: athlete.id }) : Promise.resolve([])),
     [athlete?.id],
@@ -85,9 +98,11 @@ export function AthleteEditorPage() {
       await backend.updateAthlete(athlete.id, draft);
       loadedFor.current = null;
       reload();
-      // Nach einem Teamwechsel liegt der Athlet jetzt woanders — mitziehen.
+      // Nach einem Teamwechsel gehoert der Athlet in einen anderen Bereich.
+      // Dessen Team-Link kennen wir hier nicht — also zurueck zur Liste, aus
+      // der er jetzt verschwunden ist.
       if (draft.teamId !== (athlete.teamId ?? '')) {
-        navigate(coachPath(draft.teamId, `/athleten/${athlete.id}`), { replace: true });
+        navigate(`${base}/athleten`, { replace: true });
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
