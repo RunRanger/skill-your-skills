@@ -16,7 +16,14 @@ const shockwave = keyframes`
   100% { transform: scale(3.4); opacity: 0; border-width: 1px; }
 `;
 
-export function LevelBadge({ level, accentColor }: { level: number; accentColor: string }) {
+export interface LevelBadgeProps {
+  level: number;
+  accentColor: string;
+  /** Kantenlaenge. Auf dem Handy kleiner, damit mehr Baum sichtbar bleibt. */
+  size?: number;
+}
+
+export function LevelBadge({ level, accentColor, size = 78 }: LevelBadgeProps) {
   const { frozenLevel, badgeExploding, registerBadge } = useCelebration();
   const ref = useRef<HTMLDivElement | null>(null);
 
@@ -26,6 +33,9 @@ export function LevelBadge({ level, accentColor }: { level: number; accentColor:
   }, [registerBadge]);
 
   const displayLevel = frozenLevel ?? level;
+  const inner = size - 14;
+  // Unter ~62 px wird das Wort "LVL" zur Zeilensuppe — dann nur die Zahl.
+  const withCaption = size >= 62;
 
   return (
     <Box sx={{ position: 'relative', display: 'inline-flex' }}>
@@ -44,21 +54,21 @@ export function LevelBadge({ level, accentColor }: { level: number; accentColor:
       <Box
         ref={ref}
         sx={{
-          width: 78,
-          height: 78,
+          width: size,
+          height: size,
           borderRadius: '50%',
           display: 'grid',
           placeItems: 'center',
           background: `conic-gradient(from 210deg, ${accentColor}, #fbbf24, ${accentColor})`,
           boxShadow: `0 0 26px ${alpha(accentColor, 0.6)}`,
-          border: `3px solid ${alpha('#fff', 0.25)}`,
+          border: `${size >= 62 ? 3 : 2}px solid ${alpha('#fff', 0.25)}`,
           animation: badgeExploding ? `${impact} .85s cubic-bezier(.2,1.4,.4,1)` : 'none',
         }}
       >
         <Box
           sx={{
-            width: 64,
-            height: 64,
+            width: inner,
+            height: inner,
             borderRadius: '50%',
             bgcolor: 'rgba(11,15,26,0.88)',
             display: 'grid',
@@ -66,10 +76,14 @@ export function LevelBadge({ level, accentColor }: { level: number; accentColor:
             lineHeight: 1,
           }}
         >
-          <Typography variant="caption" sx={{ opacity: 0.7, mb: -0.5, letterSpacing: '.15em' }}>
-            LVL
+          {withCaption && (
+            <Typography variant="caption" sx={{ opacity: 0.7, mb: -0.5, letterSpacing: '.15em' }}>
+              LVL
+            </Typography>
+          )}
+          <Typography sx={{ fontSize: inner * 0.42, fontWeight: 900, lineHeight: 1 }}>
+            {displayLevel}
           </Typography>
-          <Typography sx={{ fontSize: 26, fontWeight: 900, lineHeight: 1 }}>{displayLevel}</Typography>
         </Box>
       </Box>
     </Box>

@@ -121,7 +121,7 @@ export function AvatarBuilder({
 
             {tab !== 'banner' && (
               <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-                {AVATAR_PARTS[tab].map((part) => {
+                {AVATAR_PARTS[tab].toSorted().sort((a, b) => a.level - b.level).map((part) => {
                   const unlocked = isUnlocked(part, level, team);
                   const needed = requiredLevel(part, team);
                   const active = draft[tab] === part.id;

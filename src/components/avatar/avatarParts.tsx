@@ -1140,6 +1140,117 @@ export const FACES: readonly AvatarPart[] = [
       </>
     ),
   },
+  {
+    id: 'face-hazel',
+    label: 'Warmer Blick',
+    level: 1,
+    category: 'face',
+    over: () => brows(-1, 0.5, 2.8),
+    render: () => (
+      <>
+        {animeEye(EYE.left, { iris: '#78350f', irisSecondary: '#d9a066', lashes: true })}
+        {animeEye(EYE.right, { iris: '#78350f', irisSecondary: '#d9a066', lashes: true })}
+        {nose}
+        {blush()}
+        <path d="M44.5 62.5 Q 50 66.5 55.5 62.5" stroke={INK} strokeWidth={2.4} fill="none" strokeLinecap="round" />
+      </>
+    ),
+  },
+  {
+    id: 'face-emerald',
+    label: 'Grüne Augen',
+    level: 1,
+    category: 'face',
+    over: () => brows(0.8, 0.5, 2.8),
+    render: () => (
+      <>
+        {animeEye(EYE.left, { iris: '#15803d', irisSecondary: '#86efac' })}
+        {animeEye(EYE.right, { iris: '#15803d', irisSecondary: '#86efac' })}
+        {nose}
+        <path d="M45 62.5 Q 50 65.5 55 62.5" stroke={INK} strokeWidth={2.2} fill="none" strokeLinecap="round" />
+        <path d="M43 60.5 L44 62" stroke={INK} strokeWidth={1.3} strokeLinecap="round" opacity={0.5} />
+        <path d="M57 60.5 L56 62" stroke={INK} strokeWidth={1.3} strokeLinecap="round" opacity={0.5} />
+      </>
+    ),
+  },
+  {
+    id: 'face-sleepy',
+    label: 'Verschlafen',
+    level: 3,
+    category: 'face',
+    over: () => brows(-0.8, 2.6, 2.4),
+    render: () => (
+      <>
+        {animeEye(EYE.left, { iris: '#6d28d9', irisSecondary: '#c4b5fd', narrow: 4.6 })}
+        {animeEye(EYE.right, { iris: '#6d28d9', irisSecondary: '#c4b5fd', narrow: 4.6 })}
+        {/* Schatten unter den Augen — ohne die wirkt es nur zugekniffen. */}
+        <g stroke={INK} strokeWidth={1.1} fill="none" strokeLinecap="round" opacity={0.26}>
+          <path d={`M${EYE.left - 4.5} ${EYE.y + 10.5} Q ${EYE.left} ${EYE.y + 12.5} ${EYE.left + 4.5} ${EYE.y + 10.5}`} />
+          <path d={`M${EYE.right - 4.5} ${EYE.y + 10.5} Q ${EYE.right} ${EYE.y + 12.5} ${EYE.right + 4.5} ${EYE.y + 10.5}`} />
+        </g>
+        {nose}
+        <ellipse cx={50} cy={64} rx={3.4} ry={4.6} fill={INK} />
+        <ellipse cx={50} cy={63} rx={1.9} ry={2.6} fill="#f43f5e" />
+        {/* Schlafblasen neben der Wange — oben verdeckt sie jede Frisur. */}
+        <path d="M81 50 L84 55 L81 60 L78 55 Z" fill="#93c5fd" opacity={0.9} />
+        <path d="M87 61 L89 64.5 L87 68 L85 64.5 Z" fill="#93c5fd" opacity={0.7} />
+      </>
+    ),
+  },
+  {
+    id: 'face-cat',
+    label: 'Katzenlächeln',
+    level: 5,
+    category: 'face',
+    over: () => brows(-2, 2.2, 2.6),
+    render: () => (
+      <>
+        {animeEye(EYE.left, { iris: '#ca8a04', irisSecondary: '#fde047', narrow: 1.4 })}
+        {animeEye(EYE.right, { iris: '#ca8a04', irisSecondary: '#fde047', narrow: 1.4 })}
+        {nose}
+        {blush()}
+        {/* Das klassische Katzenmaul: zwei Bogen, die sich in der Mitte treffen. */}
+        <path
+          d="M43 61.5 Q 46.5 66.5 50 62 Q 53.5 66.5 57 61.5"
+          stroke={INK}
+          strokeWidth={2.6}
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <g stroke={INK} strokeWidth={1.2} strokeLinecap="round" opacity={0.55}>
+          <path d="M26 58 L34 59.5 M26 62 L34 61.5" />
+          <path d="M74 58 L66 59.5 M74 62 L66 61.5" />
+        </g>
+      </>
+    ),
+  },
+  {
+    id: 'face-scar',
+    label: 'Narbe',
+    level: 12,
+    category: 'face',
+    over: () => brows(4.2, -0.5, 3.4),
+    render: () => (
+      <>
+        {animeEye(EYE.left, { iris: '#334155', irisSecondary: '#94a3b8', narrow: 2.2 })}
+        {animeEye(EYE.right, { iris: '#334155', irisSecondary: '#94a3b8', narrow: 2.2 })}
+        {nose}
+        {/* Laeuft an der Braue vorbei, nicht ueber das Auge — sonst wirkt es wie ein Riss. */}
+        <path
+          d={`M${EYE.right + 11} ${EYE.y - 14} L${EYE.right + 6} ${EYE.y + 9}`}
+          stroke="#b45309"
+          strokeWidth={2.2}
+          strokeLinecap="round"
+        />
+        <g stroke="#b45309" strokeWidth={1.4} strokeLinecap="round">
+          <path d={`M${EYE.right + 7.5} ${EYE.y - 8} l 4 -1.5`} />
+          <path d={`M${EYE.right + 6.6} ${EYE.y - 2} l 4 -1.5`} />
+        </g>
+        <path d="M43 63 L57 62" stroke={INK} strokeWidth={2.4} strokeLinecap="round" />
+      </>
+    ),
+  },
 ];
 
 /** Manga-Glanzband ueber dem Scheitel. */
@@ -2385,6 +2496,82 @@ export const OUTFITS: readonly AvatarPart[] = [
           strokeWidth={1.4}
           strokeLinejoin="round"
         />
+      </>
+    ),
+  },
+  {
+    id: 'outfit-bomber',
+    label: 'Bomberjacke',
+    level: 4,
+    category: 'outfit',
+    render: () => (
+      <>
+        {torso('#1e293b', '#0f172a')}
+        {/* Rippbuendchen am Kragen — das macht die Jacke als Bomber erkennbar. */}
+        <path d="M33 74 Q 50 86 67 74 L67 80 Q 50 92 33 80 Z" fill="#f97316" stroke={INK} strokeWidth={1.6} strokeLinejoin="round" />
+        <path d="M35.5 76.5 Q 50 87 64.5 76.5" fill="none" stroke="#fdba74" strokeWidth={1.2} opacity={0.8} />
+        <path d="M50 88 L50 100" stroke="#94a3b8" strokeWidth={2.2} />
+        <g stroke="#f97316" strokeWidth={2.4} fill="none">
+          <path d="M22 82 C19 88 17.5 94 17 100" />
+          <path d="M78 82 C81 88 82.5 94 83 100" />
+        </g>
+        <rect x={60} y={88} width={9} height={6} rx={1.5} fill="#334155" stroke={INK} strokeWidth={1.2} />
+      </>
+    ),
+  },
+  {
+    id: 'outfit-croptop',
+    label: 'Sport-Top',
+    level: 6,
+    category: 'outfit',
+    render: () => (
+      <>
+        {torso('#0f766e', '#134e4a')}
+        {/* Schmale Traeger statt Aermel, tiefer Ausschnitt. */}
+        <path
+          d="M38 74 Q 50 96 62 74 L56.5 72 Q 50 88 43.5 72 Z"
+          fill="#0b1120"
+          stroke={INK}
+          strokeWidth={1.6}
+          strokeLinejoin="round"
+          opacity={0.5}
+        />
+        <g stroke="#5eead4" strokeWidth={2.4} fill="none" strokeLinecap="round">
+          <path d="M39 74 Q 50 92 61 74" />
+          <path d="M31 77 C27 83 25 91 24.5 100" />
+          <path d="M69 77 C73 83 75 91 75.5 100" />
+        </g>
+        <path d="M16 94 Q 50 102 84 94 L84 100 L16 100 Z" fill="#5eead4" opacity={0.45} />
+      </>
+    ),
+  },
+  {
+    id: 'outfit-yukata',
+    label: 'Sommer-Yukata',
+    level: 9,
+    category: 'outfit',
+    render: () => (
+      <>
+        {torso('#1d4ed8', '#1e3a8a')}
+        {kimonoCollar('#2563eb', '#dbeafe')}
+        {obi('#f472b6', 90)}
+        <path d="M9 90 L91 90" stroke="#fbcfe8" strokeWidth={1.2} opacity={0.9} />
+        {/* Streumuster, wie es auf leichten Sommer-Yukata ueblich ist. */}
+        <g fill="#bfdbfe" opacity={0.85}>
+          {[
+            [22, 82, 2.4],
+            [30, 94, 1.9],
+            [72, 80, 2.2],
+            [80, 92, 1.8],
+          ].map(([cx, cy, r]) => (
+            <g key={`${cx}-${cy}`} transform={`translate(${cx} ${cy})`}>
+              <circle cx={0} cy={-r} r={r * 0.62} />
+              <circle cx={r} cy={r * 0.3} r={r * 0.62} />
+              <circle cx={-r} cy={r * 0.3} r={r * 0.62} />
+              <circle cx={0} cy={0} r={r * 0.4} fill="#fde68a" />
+            </g>
+          ))}
+        </g>
       </>
     ),
   },

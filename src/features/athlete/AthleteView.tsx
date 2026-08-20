@@ -6,11 +6,16 @@ import {
   Button,
   Chip,
   CircularProgress,
+  IconButton,
   LinearProgress,
+  Popover,
   Stack,
+  Tooltip,
   Typography,
   alpha,
+  useMediaQuery,
 } from '@mui/material';
+import type { Theme } from '@mui/material/styles';
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
 import BoltIcon from '@mui/icons-material/Bolt';
 import HourglassTopIcon from '@mui/icons-material/HourglassTop';
@@ -66,6 +71,12 @@ export function AthleteView() {
   const team = teamQuery.data ?? null;
 
   const [selected, setSelected] = useState<SkillNode | null>(null);
+  const [xpAnchor, setXpAnchor] = useState<HTMLElement | null>(null);
+  /**
+   * Auf dem Handy ist der Baum die Hauptsache — die Kopfzeile schrumpft dort
+   * auf zwei Zeilen: Name samt Level oben, Fortschritt darunter.
+   */
+  const compact = useMediaQuery((t: Theme) => t.breakpoints.down('md'));
   const [builderOpen, setBuilderOpen] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
   /** Letzter bekannter Stand — daraus ergibt sich, was neu dazukam. */
@@ -163,117 +174,208 @@ export function AthleteView() {
   // Was genau mit diesem Level dazugekommen ist — Anlass fuer den Hinweis.
   const freshParts = newlyUnlocked(ALL_AVATAR_PARTS, progress.level, team);
 
+  const actionSx = { bgcolor: alpha('#0b0f1a', 0.5) };
+
+  /**
+   * Die XP-Zahlen stehen nicht mehr dauerhaft im Banner, sondern hinter einem
+   * Tipp auf das Level — auf dem Handy spart das eine ganze Zeile.
+   */
+  const levelBadge = (size?: number) => (
+    <Box
+      onClick={(e) => setXpAnchor(e.currentTarget)}
+      sx={{ cursor: 'pointer', lineHeight: 0 }}
+      title="XP anzeigen"
+    >
+      <LevelBadge level={progress.level} accentColor={athlete.accentColor} size={size} />
+    </Box>
+  );
+
   return (
-    <Box sx={{ height: '100vh', display: 'flex', flexDirection: 'column', p: { xs: 1.5, md: 2.5 }, gap: 2 }}>
+    <Box
+      sx={{
+        height: '100vh',
+        display: 'flex',
+        flexDirection: 'column',
+        p: { xs: 1, md: 2.5 },
+        gap: { xs: 1, md: 2 },
+      }}
+    >
       <BannerSurface
         banner={banner}
         scrim={0.5}
         sx={{
-          p: { xs: 2, md: 2.5 },
-          borderRadius: 4,
+          p: { xs: 1.25, md: 2.5 },
+          borderRadius: { xs: 3, md: 4 },
           border: `1px solid ${alpha('#fff', 0.09)}`,
+          flexShrink: 0,
         }}
       >
         <Stack
           direction={{ xs: 'column', md: 'row' }}
-          spacing={2.5}
+          spacing={{ xs: 1, md: 2.5 }}
           sx={{ position: 'relative', alignItems: { md: 'center' } }}
         >
-          <Stack direction="row" spacing={2} sx={{ alignItems: 'center', flex: 1, minWidth: 0 }}>
+          <Stack
+            direction="row"
+            spacing={{ xs: 1.25, md: 2 }}
+            sx={{ alignItems: 'center', flex: 1, minWidth: 0 }}
+          >
             <Box
               onClick={() => setBuilderOpen(true)}
               sx={{ cursor: 'pointer', lineHeight: 0 }}
               title="Avatar bearbeiten"
             >
-              <AvatarView avatar={athlete.avatar} size={62} ringColor={athlete.accentColor} />
+              <AvatarView
+                avatar={athlete.avatar}
+                size={compact ? 44 : 62}
+                ringColor={athlete.accentColor}
+              />
             </Box>
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="h5" noWrap>
+            <Box sx={{ minWidth: 0, flex: 1 }}>
+              <Typography variant={compact ? 'subtitle1' : 'h5'} noWrap sx={{ fontWeight: 700 }}>
                 {athlete.name}
               </Typography>
-              <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', mt: 0.75 }} useFlexGap>
-                <Chip
-                  size="small"
-                  icon={<EmojiEventsIcon />}
-                  label={`${progress.doneCount} / ${progress.totalCount} Skills`}
-                />
-                <Chip size="small" icon={<BoltIcon />} label={`${progress.xp} XP`} />
-                {pendingCount > 0 && (
+              {compact ? (
+                // Drei Chips passen auf einem Handy nicht nebeneinander und
+                // brechen um — als Textzeile bleibt es bei einer Zeile.
+                <Typography variant="caption" noWrap sx={{ display: 'block', opacity: 0.9 }}>
+                  {progress.doneCount}/{progress.totalCount} Skills
+                  {pendingCount > 0 && (
+                    <Box component="span" sx={{ color: 'warning.main', fontWeight: 700 }}>
+                      {' · '}
+                      {pendingCount} offen
+                    </Box>
+                  )}
+                </Typography>
+              ) : (
+                <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', mt: 0.75 }} useFlexGap>
                   <Chip
                     size="small"
-                    color="warning"
-                    icon={<HourglassTopIcon />}
-                    label={`${pendingCount} Anfrage${pendingCount > 1 ? 'n' : ''} offen`}
+                    icon={<EmojiEventsIcon />}
+                    label={`${progress.doneCount} / ${progress.totalCount} Skills`}
                   />
-                )}
-              </Stack>
+                  <Chip size="small" icon={<BoltIcon />} label={`${progress.xp} XP`} />
+                  {pendingCount > 0 && (
+                    <Chip
+                      size="small"
+                      color="warning"
+                      icon={<HourglassTopIcon />}
+                      label={`${pendingCount} Anfrage${pendingCount > 1 ? 'n' : ''} offen`}
+                    />
+                  )}
+                </Stack>
+              )}
             </Box>
+
+            {compact && (
+              <>
+                <Tooltip title="Avatar bearbeiten">
+                  <IconButton size="small" onClick={() => setBuilderOpen(true)} sx={actionSx}>
+                    <BrushIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+                {athlete.teamId && (
+                  <Tooltip title="Rangliste">
+                    <IconButton size="small" onClick={() => setBoardOpen(true)} sx={actionSx}>
+                      <EmojiEventsIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                )}
+                {levelBadge(46)}
+              </>
+            )}
           </Stack>
 
-          <Box sx={{ flex: 1, minWidth: 200 }}>
-            <Typography variant="caption" color="text.secondary">
-              {nextSkill ? `Als Nächstes: ${nextSkill.emoji} ${nextSkill.title}` : 'Alles freigeschaltet — stark!'}
-            </Typography>
-            <Typography variant="caption" sx={{ display: 'block', mt: 0.25 }}>
-              Noch {xpToNext} XP bis Level {progress.level + 1}
-            </Typography>
-            <LinearProgress
-              variant="determinate"
-              value={percent}
-              sx={{
-                mt: 0.75,
-                height: 10,
-                borderRadius: 5,
-                bgcolor: alpha('#fff', 0.1),
-                '& .MuiLinearProgress-bar': {
-                  borderRadius: 5,
-                  backgroundImage: `linear-gradient(90deg, ${athlete.accentColor}, #fbbf24)`,
-                },
-              }}
-            />
+          <Box sx={{ flex: 1, minWidth: { md: 200 } }}>
+            {!compact && (
+              <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
+                {nextSkill
+                  ? `Als Nächstes: ${nextSkill.emoji} ${nextSkill.title}`
+                  : 'Alles freigeschaltet — stark!'}
+              </Typography>
+            )}
+            {/*
+              Die Restangabe liegt im Balken statt darueber: sie kostet so keine
+              eigene Zeile, und der Bezug zum Fortschritt ist unmittelbar.
+            */}
+            <Box sx={{ position: 'relative', mt: compact ? 0 : 0.75 }}>
+              <LinearProgress
+                variant="determinate"
+                value={percent}
+                sx={{
+                  height: 18,
+                  borderRadius: 9,
+                  // Auf dem hellen Banner braucht die Schiene Kontrast, sonst
+                  // verschwindet der Balken darin.
+                  bgcolor: alpha('#0b0f1a', 0.55),
+                  '& .MuiLinearProgress-bar': {
+                    borderRadius: 9,
+                    backgroundImage: `linear-gradient(90deg, ${athlete.accentColor}, #fbbf24)`,
+                  },
+                }}
+              />
+              <Typography
+                sx={{
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'grid',
+                  placeItems: 'center',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  letterSpacing: '.01em',
+                  // Der Text liegt mal auf der hellen Fuellung, mal auf der
+                  // dunklen Schiene. Der enge Schatten legt sich wie eine
+                  // Kontur um die Buchstaben und haelt sie auf beidem lesbar.
+                  textShadow:
+                    '0 0 4px rgba(0,0,0,0.9), 0 0 2px rgba(0,0,0,0.95), 0 1px 2px rgba(0,0,0,0.95)',
+                  pointerEvents: 'none',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Noch {xpToNext} XP bis Level {progress.level + 1}
+              </Typography>
+            </Box>
           </Box>
 
-          <Stack spacing={1} sx={{ alignItems: 'center' }}>
-            <LevelBadge level={progress.level} accentColor={athlete.accentColor} />
-            <Stack direction="row" spacing={1}>
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={<BrushIcon />}
-                onClick={() => setBuilderOpen(true)}
-                sx={{ bgcolor: alpha('#0b0f1a', 0.5) }}
-              >
-                Avatar
-              </Button>
-              {athlete.teamId && (
+          {!compact && (
+            <Stack spacing={1} sx={{ alignItems: 'center' }}>
+              {levelBadge()}
+              <Stack direction="row" spacing={1}>
                 <Button
                   size="small"
                   variant="outlined"
-                  startIcon={<EmojiEventsIcon />}
-                  onClick={() => setBoardOpen(true)}
-                  sx={{ bgcolor: alpha('#0b0f1a', 0.5) }}
+                  startIcon={<BrushIcon />}
+                  onClick={() => setBuilderOpen(true)}
+                  sx={actionSx}
                 >
-                  Rangliste
+                  Avatar
                 </Button>
-              )}
+                {athlete.teamId && (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<EmojiEventsIcon />}
+                    onClick={() => setBoardOpen(true)}
+                    sx={actionSx}
+                  >
+                    Rangliste
+                  </Button>
+                )}
+              </Stack>
             </Stack>
-          </Stack>
+          )}
         </Stack>
 
-        {freshParts.length > 0 && (
-          <Stack
-            direction="row"
-            spacing={1}
-            useFlexGap
-            sx={{ position: 'relative', flexWrap: 'wrap', mt: 1.5 }}
-          >
+        {!compact && freshParts.length > 0 && (
+          <Box sx={{ position: 'relative', mt: 1.5 }}>
             <Chip
               size="small"
               color="success"
+              sx={{ maxWidth: '100%' }}
               label={`Neu ab Level ${progress.level}: ${freshParts.map((p) => p.label).join(', ')}`}
               onClick={() => setBuilderOpen(true)}
             />
-          </Stack>
+          </Box>
         )}
       </BannerSurface>
 
@@ -288,6 +390,59 @@ export function AthleteView() {
           fitViewKey={athlete.id}
         />
       </Box>
+
+      <Popover
+        open={Boolean(xpAnchor)}
+        anchorEl={xpAnchor}
+        onClose={() => setXpAnchor(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'center' }}
+      >
+        <Stack spacing={0.75} sx={{ p: 2, minWidth: 220 }}>
+          <Typography variant="subtitle2">Level {progress.level}</Typography>
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline' }}>
+            <Typography sx={{ fontSize: 26, fontWeight: 800, lineHeight: 1 }}>
+              {progress.xp}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              XP gesammelt
+            </Typography>
+          </Stack>
+          <LinearProgress
+            variant="determinate"
+            value={percent}
+            sx={{
+              height: 8,
+              borderRadius: 4,
+              bgcolor: alpha('#fff', 0.1),
+              '& .MuiLinearProgress-bar': {
+                borderRadius: 4,
+                backgroundImage: `linear-gradient(90deg, ${athlete.accentColor}, #fbbf24)`,
+              },
+            }}
+          />
+          <Typography variant="body2" color="text.secondary">
+            Noch {xpToNext} XP bis Level {progress.level + 1}
+          </Typography>
+          {nextSkill && (
+            <Typography variant="caption" color="text.secondary">
+              Als Nächstes: {nextSkill.emoji} {nextSkill.title}
+            </Typography>
+          )}
+          {freshParts.length > 0 && (
+            <Chip
+              size="small"
+              color="success"
+              sx={{ mt: 0.5 }}
+              label={`${freshParts.length} neue Avatarteile ab Level ${progress.level}`}
+              onClick={() => {
+                setXpAnchor(null);
+                setBuilderOpen(true);
+              }}
+            />
+          )}
+        </Stack>
+      </Popover>
 
       <AvatarBuilder
         open={builderOpen}
