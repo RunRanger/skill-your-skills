@@ -36,7 +36,12 @@ export interface Backend {
 
   listAthletes(filter?: { teamId?: string }): Promise<Athlete[]>;
   getAthlete(id: string): Promise<Athlete | null>;
-  getAthleteByToken(token: string): Promise<Athlete | null>;
+  /**
+   * Loest den URL-Teil aus /a/:id auf. Neue Links tragen die Dokument-ID, was
+   * einen direkten Lesezugriff erlaubt; alte tragen den Token und laufen ueber
+   * eine Abfrage. Beide bleiben gueltig.
+   */
+  getAthleteByLink(value: string): Promise<Athlete | null>;
   createAthlete(input: NewAthlete): Promise<Athlete>;
   updateAthlete(id: string, patch: Partial<Omit<Athlete, 'id' | 'updatedAt'>>): Promise<Athlete>;
   deleteAthlete(id: string): Promise<void>;

@@ -5,6 +5,8 @@ import LockIcon from '@mui/icons-material/Lock';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import HourglassTopIcon from '@mui/icons-material/HourglassTop';
 import BoltIcon from '@mui/icons-material/Bolt';
+import StarIcon from '@mui/icons-material/Star';
+import LinkOffIcon from '@mui/icons-material/LinkOff';
 import { skillColors } from '../../theme';
 import { NODE_HEIGHT, NODE_WIDTH } from '../../domain/layout';
 import type { SkillNode, SkillState } from '../../domain/types';
@@ -15,6 +17,10 @@ export interface SkillNodeData extends Record<string, unknown> {
   mode: 'view' | 'edit';
   accentColor: string;
   branchSelected: boolean;
+  /** Vom Coach fuer genau diesen Athleten empfohlen. */
+  recommended?: boolean;
+  /** Kam aus einem Template, ist aber inzwischen davon geloest. */
+  detached?: boolean;
 }
 
 export type SkillFlowNode = Node<SkillNodeData, 'skill'>;
@@ -26,6 +32,9 @@ const stateIcon: Record<SkillState, typeof LockIcon> = {
   done: CheckCircleIcon,
 };
 
+/** Empfehlungen bekommen bewusst eine eigene Farbe, keinen Zustandston. */
+const RECOMMEND_COLOR = '#fbbf24';
+
 const stateLabel: Record<SkillState, string> = {
   locked: 'Gesperrt',
   available: 'Offen',
@@ -34,7 +43,7 @@ const stateLabel: Record<SkillState, string> = {
 };
 
 function SkillNodeCardInner({ data, selected }: NodeProps<SkillFlowNode>) {
-  const { skill, state, mode, accentColor, branchSelected } = data;
+  const { skill, state, mode, accentColor, branchSelected, recommended, detached } = data;
   const color = state === 'available' ? accentColor : skillColors[state];
   const Icon = stateIcon[state];
   const dim = state === 'locked' && mode === 'view';
@@ -59,7 +68,11 @@ function SkillNodeCardInner({ data, selected }: NodeProps<SkillFlowNode>) {
             : state === 'available'
               ? `0 0 18px ${alpha(color, 0.35)}`
               : `0 6px 18px rgba(0,0,0,0.45)`,
-        outline: branchSelected ? `2px dashed ${alpha('#fff', 0.6)}` : 'none',
+        outline: branchSelected
+          ? `2px dashed ${alpha('#fff', 0.6)}`
+          : recommended
+            ? `2px solid ${alpha(RECOMMEND_COLOR, 0.85)}`
+            : 'none',
         outlineOffset: 3,
         transition: 'transform .15s ease, box-shadow .2s ease, opacity .2s ease',
         '&:hover': { transform: 'translateY(-2px)' },
@@ -85,6 +98,34 @@ function SkillNodeCardInner({ data, selected }: NodeProps<SkillFlowNode>) {
       }}
     >
       <Handle type="target" position={Position.Top} style={{ background: color, width: 8, height: 8 }} />
+      {recommended && (
+        <Box
+          title="Vom Coach empfohlen"
+          sx={{
+            position: 'absolute',
+            top: -9,
+            right: -9,
+            width: 24,
+            height: 24,
+            borderRadius: '50%',
+            display: 'grid',
+            placeItems: 'center',
+            bgcolor: RECOMMEND_COLOR,
+            color: '#1c1917',
+            boxShadow: `0 0 12px ${alpha(RECOMMEND_COLOR, 0.8)}`,
+          }}
+        >
+          <StarIcon sx={{ fontSize: 15 }} />
+        </Box>
+      )}
+      {mode === 'edit' && detached && (
+        <Box
+          title="Vom Template gelöst — Änderungen am Template kommen hier nicht mehr an"
+          sx={{ position: 'absolute', bottom: -8, right: -8, color: 'warning.main', lineHeight: 0 }}
+        >
+          <LinkOffIcon sx={{ fontSize: 16 }} />
+        </Box>
+      )}
       <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
         <Box sx={{ fontSize: 26, lineHeight: 1 }}>{skill.emoji || '⭐'}</Box>
         <Box sx={{ minWidth: 0, flex: 1 }}>

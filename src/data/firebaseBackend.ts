@@ -22,10 +22,12 @@ import {
   COLLECTION_TEMPLATES,
   col,
 } from '../lib/firebase';
+import { DEFAULT_LEADERBOARD_SIZE } from '../domain/cosmetics';
 import { emptyGraph } from '../domain/graph';
 import { seedTemplates } from '../domain/seed';
 import type {
   Athlete,
+  AvatarConfig,
   NewAthlete,
   NewRequest,
   NewTeam,
@@ -59,6 +61,26 @@ function parseGraph(raw: unknown): SkillGraph {
   }
 }
 
+/** `unlocks` liegt als JSON-String, damit Teile-IDs keine Feldnamen werden. */
+function parseUnlocks(raw: unknown): Record<string, number> | undefined {
+  if (typeof raw !== 'string' || !raw) return undefined;
+  try {
+    return JSON.parse(raw) as Record<string, number>;
+  } catch {
+    return undefined;
+  }
+}
+
+function parseAvatar(raw: unknown): AvatarConfig | undefined {
+  if (typeof raw !== 'string' || !raw) return undefined;
+  try {
+    return JSON.parse(raw) as AvatarConfig;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Zeitstempel-Karten (`completed`, `recommended`) liegen als JSON im Dokument. */
 function parseCompleted(raw: unknown): Record<string, string> {
   if (typeof raw !== 'string' || !raw) return {};
   try {
@@ -86,6 +108,8 @@ function toTeam(row: Row): Team {
     emoji: (row.emoji as string) || '🏆',
     accentColor: (row.accentColor as string) || '#7c4dff',
     token: (row.token as string) ?? '',
+    leaderboardSize: typeof row.leaderboardSize === 'number' ? row.leaderboardSize : undefined,
+    unlocks: parseUnlocks(row.unlocks),
     updatedAt: (row.updatedAt as string) ?? '',
   };
 }
@@ -98,8 +122,11 @@ function toAthlete(row: Row): Athlete {
     token: (row.token as string) ?? '',
     accentColor: (row.accentColor as string) || '#7c4dff',
     emoji: (row.emoji as string) || '🏅',
+    avatar: parseAvatar(row.avatar),
+    bannerId: (row.bannerId as string) ?? '',
     graph: parseGraph(row.graph),
     completed: parseCompleted(row.completed),
+    recommended: parseCompleted(row.recommended),
     updatedAt: (row.updatedAt as string) ?? '',
   };
 }
@@ -183,6 +210,8 @@ export class FirebaseBackend implements Backend {
       emoji: input.emoji,
       accentColor: input.accentColor,
       token: input.token || newToken(),
+      leaderboardSize: input.leaderboardSize ?? DEFAULT_LEADERBOARD_SIZE,
+      unlocks: JSON.stringify(input.unlocks ?? {}),
       updatedAt: new Date().toISOString(),
     };
     await setDoc(ref, data);
@@ -198,6 +227,8 @@ export class FirebaseBackend implements Backend {
     if (patch.emoji !== undefined) data.emoji = patch.emoji;
     if (patch.accentColor !== undefined) data.accentColor = patch.accentColor;
     if (patch.token !== undefined) data.token = patch.token;
+    if (patch.leaderboardSize !== undefined) data.leaderboardSize = patch.leaderboardSize;
+    if (patch.unlocks !== undefined) data.unlocks = JSON.stringify(patch.unlocks);
     await updateDoc(doc(col(COLLECTION_TEAMS), id), data);
 
     // Neuer Token: erst den neuen Verweis anlegen, dann den alten entwerten.
@@ -293,8 +324,13 @@ export class FirebaseBackend implements Backend {
     }
   }
 
-  async getAthleteByToken(token: string) {
-    const rows = await listAll(COLLECTION_ATHLETES, [where('token', '==', token), limit(1)]);
+  async getAthleteByLink(value: string) {
+    if (!value) return null;
+    // Der Regelfall: die Dokument-ID steht in der URL, ein einziger Lesezugriff.
+    const direct = await this.getAthlete(value);
+    if (direct) return direct;
+    // Nur fuer Links aus der Zeit davor: Suche ueber das Token-Feld.
+    const rows = await listAll(COLLECTION_ATHLETES, [where('token', '==', value), limit(1)]);
     return rows.length ? toAthlete(rows[0]) : null;
   }
 
@@ -306,8 +342,11 @@ export class FirebaseBackend implements Backend {
       token: input.token || newToken(),
       accentColor: input.accentColor,
       emoji: input.emoji,
+      avatar: JSON.stringify(input.avatar ?? {}),
+      bannerId: input.bannerId ?? '',
       graph: JSON.stringify(input.graph),
       completed: JSON.stringify(input.completed ?? {}),
+      recommended: JSON.stringify(input.recommended ?? {}),
       updatedAt: new Date().toISOString(),
     };
     await setDoc(ref, data);
@@ -321,8 +360,11 @@ export class FirebaseBackend implements Backend {
     if (patch.token !== undefined) data.token = patch.token;
     if (patch.accentColor !== undefined) data.accentColor = patch.accentColor;
     if (patch.emoji !== undefined) data.emoji = patch.emoji;
+    if (patch.avatar !== undefined) data.avatar = JSON.stringify(patch.avatar);
+    if (patch.bannerId !== undefined) data.bannerId = patch.bannerId;
     if (patch.graph !== undefined) data.graph = JSON.stringify(patch.graph);
     if (patch.completed !== undefined) data.completed = JSON.stringify(patch.completed);
+    if (patch.recommended !== undefined) data.recommended = JSON.stringify(patch.recommended);
     await updateDoc(doc(col(COLLECTION_ATHLETES), id), data);
     const row = await getRow(COLLECTION_ATHLETES, id);
     if (!row) throw new Error('Athlet nicht gefunden');

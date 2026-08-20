@@ -55,6 +55,7 @@ export function CoachLayout() {
     { label: 'Anfragen', path: base },
     { label: 'Athleten', path: `${base}/athleten` },
     { label: 'Templates', path: `${base}/templates` },
+    { label: 'Einstellungen', path: `${base}/einstellungen` },
   ];
   const active = tabs.reduce(
     (best, tab, index) =>

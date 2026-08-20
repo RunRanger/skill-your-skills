@@ -19,3 +19,145 @@ body,
 .react-flow__node {
   cursor: pointer;
 }
+
+/* ---------------------------------------------------------------- Banner
+   Keyframes fuer die animierten Banner. Bewusst global statt per Emotion:
+   so bleibt der Bannerkatalog (domain/cosmetics.ts) reine Daten ohne
+   Abhaengigkeit zur Oberflaeche. */
+
+@keyframes banner-drift {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes banner-shine {
+  0%   { background-position: -150% 0; }
+  100% { background-position: 250% 0; }
+}
+
+@keyframes banner-pulse {
+  0%, 100% { opacity: 0.35; }
+  50%      { opacity: 0.9; }
+}
+
+@keyframes banner-scan {
+  0%   { background-position: 0 -120%; }
+  100% { background-position: 0 220%; }
+}
+
+@keyframes banner-twinkle {
+  0%, 100% { opacity: 0.35; transform: scale(1); }
+  50%      { opacity: 1; transform: scale(1.06); }
+}
+
+@keyframes banner-rise {
+  0%   { background-position: 0 100%; }
+  100% { background-position: 0 -100%; }
+}
+
+@keyframes banner-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* Wie banner-spin, aber vergroessert: eine rotierende Ebene laesst sonst die
+   Ecken der Kopfzeile frei. */
+@keyframes banner-spin-cover {
+  from { transform: rotate(0deg) scale(2.6); }
+  to   { transform: rotate(360deg) scale(2.6); }
+}
+
+@keyframes banner-sweep {
+  0%   { transform: translate3d(-30%, 0, 0); }
+  100% { transform: translate3d(30%, 0, 0); }
+}
+
+@keyframes banner-hue {
+  from { filter: hue-rotate(0deg); }
+  to   { filter: hue-rotate(360deg); }
+}
+
+@keyframes banner-flicker {
+  0%, 82%, 100% { opacity: 0; }
+  84%, 90%      { opacity: 1; }
+  87%           { opacity: 0.15; }
+}
+
+@keyframes banner-zoom {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.14); }
+}
+
+@keyframes banner-slide {
+  from { background-position: 0 0; }
+  to   { background-position: 200% 0; }
+}
+
+/* ------------------------------------------------- Avatar-Hintergruende
+   Dieselbe Idee wie bei den Bannern: die Keyframes stehen global, der
+   Teilekatalog (avatarParts.tsx) nennt nur ihren Namen. */
+
+@keyframes av-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes av-spin-back {
+  from { transform: rotate(360deg); }
+  to   { transform: rotate(0deg); }
+}
+
+@keyframes av-pulse {
+  0%, 100% { opacity: 0.3; }
+  50%      { opacity: 0.95; }
+}
+
+@keyframes av-breathe {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.16); }
+}
+
+@keyframes av-rise {
+  from { transform: translateY(30px); }
+  to   { transform: translateY(-30px); }
+}
+
+@keyframes av-fall {
+  from { transform: translateY(-32px); }
+  to   { transform: translateY(32px); }
+}
+
+@keyframes av-drift {
+  0%, 100% { transform: translateX(-14px); }
+  50%      { transform: translateX(14px); }
+}
+
+@keyframes av-twinkle {
+  0%, 100% { opacity: 0.15; }
+  50%      { opacity: 1; }
+}
+
+@keyframes av-flicker {
+  0%, 86%, 100% { opacity: 0; }
+  88%, 93%      { opacity: 1; }
+  90%           { opacity: 0.2; }
+}
+
+@keyframes av-sweep {
+  from { transform: translateX(-130px) skewX(-18deg); }
+  to   { transform: translateX(130px) skewX(-18deg); }
+}
+
+@keyframes av-hue {
+  from { filter: hue-rotate(0deg); }
+  to   { filter: hue-rotate(360deg); }
+}
+
+/* Wer Bewegung reduziert haben will, bekommt alles ruhig gestellt. */
+@media (prefers-reduced-motion: reduce) {
+  [data-banner-motion],
+  [data-avatar-motion] {
+    animation: none !important;
+  }
+}

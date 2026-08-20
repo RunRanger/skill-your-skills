@@ -30,6 +30,8 @@ export interface SkillTreeCanvasProps {
   accentColor?: string;
   /** Hervorgehobene Knoten, z. B. der gerade ausgewaehlte Ast im Import-Dialog. */
   highlighted?: Set<string>;
+  /** Vom Coach empfohlene Skills — bekommen einen Stern. */
+  recommended?: Set<string>;
   onSkillClick?: (skill: SkillNode) => void;
   onGraphChange?: (graph: SkillGraph) => void;
   onSelectionChange?: (nodeIds: string[]) => void;
@@ -43,6 +45,7 @@ function toFlowNodes(
   mode: 'view' | 'edit',
   accentColor: string,
   highlighted: Set<string> | undefined,
+  recommended: Set<string> | undefined,
 ): SkillFlowNode[] {
   return graph.nodes.map((skill) => ({
     id: skill.id,
@@ -54,6 +57,8 @@ function toFlowNodes(
       mode,
       accentColor,
       branchSelected: highlighted?.has(skill.id) ?? false,
+      recommended: recommended?.has(skill.id) ?? false,
+      detached: Boolean(skill.detached),
     },
     draggable: mode === 'edit',
   }));
@@ -80,14 +85,15 @@ function CanvasInner({
   states,
   accentColor = '#7c4dff',
   highlighted,
+  recommended,
   onSkillClick,
   onGraphChange,
   onSelectionChange,
   minimap = true,
 }: SkillTreeCanvasProps) {
   const flowNodes = useMemo(
-    () => toFlowNodes(graph, states, mode, accentColor, highlighted),
-    [graph, states, mode, accentColor, highlighted],
+    () => toFlowNodes(graph, states, mode, accentColor, highlighted, recommended),
+    [graph, states, mode, accentColor, highlighted, recommended],
   );
   const flowEdges = useMemo(() => toFlowEdges(graph, states), [graph, states]);
 

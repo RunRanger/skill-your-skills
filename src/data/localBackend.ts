@@ -1,3 +1,4 @@
+import { DEFAULT_LEADERBOARD_SIZE } from './../domain/cosmetics';
 import { seedTemplates } from '../domain/seed';
 import type {
   Athlete,
@@ -94,6 +95,8 @@ export class LocalBackend implements Backend {
     const team: Team = {
       ...input,
       token: input.token || newToken(),
+      leaderboardSize: input.leaderboardSize ?? DEFAULT_LEADERBOARD_SIZE,
+      unlocks: input.unlocks ?? {},
       id: newId(),
       updatedAt: new Date().toISOString(),
     };
@@ -163,8 +166,10 @@ export class LocalBackend implements Backend {
     return this.read().athletes.find((a) => a.id === id) ?? null;
   }
 
-  async getAthleteByToken(token: string) {
-    return this.read().athletes.find((a) => a.token === token) ?? null;
+  async getAthleteByLink(value: string) {
+    if (!value) return null;
+    const athletes = this.read().athletes;
+    return athletes.find((a) => a.id === value) ?? athletes.find((a) => a.token === value) ?? null;
   }
 
   async createAthlete(input: NewAthlete) {

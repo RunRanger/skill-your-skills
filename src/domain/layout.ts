@@ -7,13 +7,11 @@ const COLUMN_GAP = 60;
 const ROW_GAP = 90;
 
 /**
- * Schlichtes Layered-Layout (Sugiyama-light): Rang = laengster Pfad von einer
- * Wurzel, danach ein paar Barycenter-Durchlaeufe, damit sich Kanten weniger
- * kreuzen. Reicht fuer Skill-Trees und braucht keine zusaetzliche Dependency.
+ * Ebene eines Knotens = laengster Pfad von einer Wurzel. Steckt in einer
+ * eigenen Funktion, weil der Druckbogen dieselbe Einteilung braucht, aber
+ * eigene Abstaende setzt.
  */
-export function autoLayout(graph: SkillGraph): SkillGraph {
-  if (!graph.nodes.length) return graph;
-
+export function ranksOf(graph: SkillGraph): Map<string, number> {
   const rank = new Map<string, number>();
   const visiting = new Set<string>();
 
@@ -30,6 +28,18 @@ export function autoLayout(graph: SkillGraph): SkillGraph {
   };
 
   for (const node of graph.nodes) rankOf(node.id);
+  return rank;
+}
+
+/**
+ * Schlichtes Layered-Layout (Sugiyama-light): Rang = laengster Pfad von einer
+ * Wurzel, danach ein paar Barycenter-Durchlaeufe, damit sich Kanten weniger
+ * kreuzen. Reicht fuer Skill-Trees und braucht keine zusaetzliche Dependency.
+ */
+export function autoLayout(graph: SkillGraph): SkillGraph {
+  if (!graph.nodes.length) return graph;
+
+  const rank = ranksOf(graph);
 
   const layers: string[][] = [];
   for (const node of graph.nodes) {

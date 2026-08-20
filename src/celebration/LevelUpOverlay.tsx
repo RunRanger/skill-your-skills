@@ -23,7 +23,10 @@ export type OverlayPhase = 'reveal' | 'fly';
 export interface LevelUpOverlayProps {
   phase: OverlayPhase;
   skillTitle: string;
+  /** Level vor der Bestaetigung — gleich `newLevel`, wenn es nicht gereicht hat. */
+  fromLevel: number;
   newLevel: number;
+  xpGained: number;
   /** Verschiebung zum Level-Badge im Header (fuer die Flugphase). */
   flyTo: { dx: number; dy: number } | null;
   contentRef: React.Ref<HTMLDivElement>;
@@ -34,13 +37,19 @@ export interface LevelUpOverlayProps {
 export function LevelUpOverlay({
   phase,
   skillTitle,
+  fromLevel,
   newLevel,
+  xpGained,
   flyTo,
   contentRef,
   audioBlocked,
   onEnableAudio,
 }: LevelUpOverlayProps) {
   const flying = phase === 'fly' && flyTo;
+  const levelUp = newLevel > fromLevel;
+  // Ein Skill kann mehrere Level auf einmal bringen — oder keins. Beides soll
+  // sich feiern lassen, nur eben nicht mit derselben Ansage.
+  const levelSpan = newLevel - fromLevel;
 
   return (
     <Box
@@ -112,10 +121,14 @@ export function LevelUpOverlay({
               textShadow: '0 0 24px rgba(124,77,255,0.55)',
             }}
           >
-            LVL {newLevel}
+            {levelUp ? `LVL ${newLevel}` : `+${xpGained}`}
           </Typography>
           <Typography variant="h6" sx={{ color: alpha('#fff', 0.8), letterSpacing: '.2em' }}>
-            LEVEL UP!
+            {levelUp
+              ? levelSpan > 1
+                ? `${levelSpan} LEVEL AUF EINMAL!`
+                : 'LEVEL UP!'
+              : 'XP GESAMMELT!'}
           </Typography>
         </Stack>
       </Box>

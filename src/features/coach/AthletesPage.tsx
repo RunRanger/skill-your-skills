@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Avatar,
   Box,
   Button,
   Card,
@@ -25,14 +24,20 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
+import GroupAddIcon from '@mui/icons-material/GroupAdd';
+import QrCode2Icon from '@mui/icons-material/QrCode2';
 import EditIcon from '@mui/icons-material/Edit';
 import LinkIcon from '@mui/icons-material/Link';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
+import { AvatarView } from '../../components/avatar/AvatarView';
 import { useBackend } from '../../data/backendContext';
 import { useQuery } from '../../data/hooks';
-import { computeProgress, emptyGraph } from '../../domain/graph';
+import { computeProgress, emptyGraph, levelForXp, totalXp } from '../../domain/graph';
+import { adoptTemplate } from '../../domain/templateSync';
+import { newId } from '../../data/backend';
 import type { Athlete } from '../../domain/types';
 import { ACCENT_COLORS, ATHLETE_EMOJIS, athleteLink } from './athleteMeta';
+import { BulkImportDialog } from './BulkImportDialog';
 import { useTeamContext } from './teamRouting';
 
 export function AthletesPage() {
@@ -49,6 +54,7 @@ export function AthletesPage() {
   const requests = useMemo(() => requestsQuery.data ?? [], [requestsQuery.data]);
 
   const [open, setOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('🏅');
   const [accentColor, setAccentColor] = useState(ACCENT_COLORS[0]);
@@ -65,7 +71,7 @@ export function AthletesPage() {
         teamId,
         emoji,
         accentColor,
-        graph: template ? template.graph : emptyGraph(),
+        graph: template ? adoptTemplate(template, newId) : emptyGraph(),
         completed: {},
       });
       reload();
@@ -101,6 +107,20 @@ export function AthletesPage() {
         <Typography variant="h5" sx={{ flex: 1 }}>
           Athleten
         </Typography>
+        <Button
+          variant="outlined"
+          startIcon={<QrCode2Icon />}
+          component="a"
+          href={`/druck/qr/${teamId || 'alle'}`}
+          target="_blank"
+          rel="noreferrer"
+          disabled={athletes.length === 0}
+        >
+          QR-Codes
+        </Button>
+        <Button variant="outlined" startIcon={<GroupAddIcon />} onClick={() => setBulkOpen(true)}>
+          Massenimport
+        </Button>
         <Button variant="contained" startIcon={<AddIcon />} onClick={() => setOpen(true)}>
           Neuer Athlet
         </Button>
@@ -117,19 +137,14 @@ export function AthletesPage() {
           const progress = computeProgress(athlete, requests);
           const pending = requests.filter((r) => r.athleteId === athlete.id && r.status === 'pending').length;
           const percent = progress.totalCount ? (progress.doneCount / progress.totalCount) * 100 : 0;
+          // Was im Baum ueberhaupt drinsteckt — sonst sagt "Level 3" nichts
+          // darueber, wie weit der Weg noch ist.
+          const possibleXp = totalXp(athlete.graph);
           return (
             <Card key={athlete.id}>
               <CardContent>
                 <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-                  <Avatar
-                    sx={{
-                      bgcolor: alpha(athlete.accentColor, 0.3),
-                      border: `2px solid ${alpha(athlete.accentColor, 0.8)}`,
-                      fontSize: 22,
-                    }}
-                  >
-                    {athlete.emoji}
-                  </Avatar>
+                  <AvatarView avatar={athlete.avatar} size={48} ringColor={athlete.accentColor} />
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography variant="h6" noWrap>
                       {athlete.name}
@@ -137,6 +152,13 @@ export function AthletesPage() {
                     <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', mt: 0.5 }} useFlexGap>
                       <Chip size="small" label={`Level ${progress.level}`} />
                       <Chip size="small" label={`${progress.doneCount}/${progress.totalCount} Skills`} />
+                      <Tooltip title={`Alles zusammen ergäbe Level ${levelForXp(possibleXp)}`}>
+                        <Chip
+                          size="small"
+                          variant="outlined"
+                          label={`${progress.xp} / ${possibleXp} XP`}
+                        />
+                      </Tooltip>
                       {pending > 0 && <Chip size="small" color="warning" label={`${pending} offen`} />}
                     </Stack>
                   </Box>
@@ -166,7 +188,7 @@ export function AthletesPage() {
                   </IconButton>
                 </Tooltip>
                 <Tooltip title="Athletenansicht öffnen">
-                  <IconButton size="small" onClick={() => window.open(`/a/${athlete.token}`, '_blank')}>
+                  <IconButton size="small" onClick={() => window.open(`/a/${athlete.id}`, '_blank')}>
                     <OpenInNewIcon />
                   </IconButton>
                 </Tooltip>
@@ -254,6 +276,14 @@ export function AthletesPage() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <BulkImportDialog
+        open={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        teamId={teamId}
+        templates={templates}
+        existingNames={athletes.map((a) => a.name)}
+      />
 
       <Snackbar
         open={Boolean(toast)}

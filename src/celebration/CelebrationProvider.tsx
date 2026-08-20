@@ -88,15 +88,18 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const celebrate = useCallback(
-    ({ skillTitle, newLevel }: CelebrateOptions) => {
+    ({ skillTitle, fromLevel, newLevel, xpGained }: CelebrateOptions) => {
       clearTimers();
       showIdRef.current += 1;
+      // Seit die Level aus den XP kommen, ist ein Sprung nicht mehr zwingend
+      // genau eins — und ein kleiner Skill bringt womoeglich keinen.
+      const levelUp = newLevel > fromLevel;
 
-      setFrozenLevel(newLevel - 1);
+      setFrozenLevel(fromLevel);
       setFlyTo(null);
       setBadgeExploding(false);
       setConfetti(true);
-      setActive({ skillTitle, newLevel, phase: 'reveal' });
+      setActive({ skillTitle, fromLevel, newLevel, xpGained, phase: 'reveal' });
       startMusic();
       openingVolley();
 
@@ -125,7 +128,8 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
           later(() => canvasRef.current?.burst(bx, by + 60, { count: 100, power: 8, type: 'willow' }), 420);
         }
         playExplosion();
-        setBadgeExploding(true);
+        // Ohne Levelaufstieg gibt es nichts wegzusprengen.
+        setBadgeExploding(levelUp);
         setFrozenLevel(null);
         setActive(null);
       }, REVEAL_MS + FLY_MS);
@@ -150,7 +154,9 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
         <LevelUpOverlay
           phase={active.phase}
           skillTitle={active.skillTitle}
+          fromLevel={active.fromLevel}
           newLevel={active.newLevel}
+          xpGained={active.xpGained}
           flyTo={flyTo}
           contentRef={contentRef}
           audioBlocked={audioBlocked}

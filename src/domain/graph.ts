@@ -51,9 +51,16 @@ export function skillStates(
   return states;
 }
 
-/** Ein bestaetigter Skill = ein Level. Damit knallt bei jeder Freigabe ein Level-Up. */
-export function levelForCompleted(doneCount: number): number {
-  return doneCount + 1;
+/** Alle 100 XP ein Level. Level 1 ist der Start, also 0–99 XP. */
+export const XP_PER_LEVEL = 100;
+
+/**
+ * Das Level ergibt sich aus den XP, nicht aus der Anzahl Skills: ein schwerer
+ * Skill kann mehrere Level auf einmal bringen, ein leichter unter Umstaenden
+ * gar keins.
+ */
+export function levelForXp(xp: number): number {
+  return Math.floor(Math.max(0, xp) / XP_PER_LEVEL) + 1;
 }
 
 export function computeProgress(
@@ -66,15 +73,23 @@ export function computeProgress(
   const states = skillStates(athlete.graph, athlete.completed, pendingNodeIds);
   const doneNodes = athlete.graph.nodes.filter((n) => Boolean(athlete.completed[n.id]));
   const xp = doneNodes.reduce((sum, n) => sum + (n.xp || 0), 0);
-  const nextSkill = athlete.graph.nodes.find((n) => states[n.id] === 'available');
   return {
-    level: levelForCompleted(doneNodes.length),
+    level: levelForXp(xp),
     xp,
-    xpForNextLevel: nextSkill?.xp ?? 0,
+    xpIntoLevel: xp % XP_PER_LEVEL,
+    xpForNextLevel: XP_PER_LEVEL,
     doneCount: doneNodes.length,
     totalCount: athlete.graph.nodes.length,
     states,
   };
+}
+
+/**
+ * Alle XP, die in einem Baum ueberhaupt zu holen sind. Der Coach sieht damit
+ * auf einen Blick, wie schwer ein Baum ist und welches Level am Ende steht.
+ */
+export function totalXp(graph: SkillGraph): number {
+  return graph.nodes.reduce((sum, n) => sum + (n.xp || 0), 0);
 }
 
 export function edgeId(source: string, target: string): string {

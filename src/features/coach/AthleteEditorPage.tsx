@@ -16,13 +16,14 @@ import {
   alpha,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import PrintIcon from '@mui/icons-material/Print';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import SaveIcon from '@mui/icons-material/Save';
 import UndoIcon from '@mui/icons-material/Undo';
 import { useBackend } from '../../data/backendContext';
 import { useQuery } from '../../data/hooks';
-import { computeProgress } from '../../domain/graph';
+import { computeProgress, levelForXp, totalXp } from '../../domain/graph';
 import type { Athlete, SkillGraph } from '../../domain/types';
 import { TreeEditor } from './TreeEditor';
 import { ACCENT_COLORS, athleteLink } from './athleteMeta';
@@ -35,6 +36,8 @@ interface Draft {
   emoji: string;
   accentColor: string;
   graph: SkillGraph;
+  /** nodeId -> ISO-Zeitpunkt. Empfehlungen haengen an der Person, nicht am Baum. */
+  recommended: Record<string, string>;
 }
 
 const toDraft = (athlete: Athlete): Draft => ({
@@ -43,6 +46,7 @@ const toDraft = (athlete: Athlete): Draft => ({
   emoji: athlete.emoji,
   accentColor: athlete.accentColor,
   graph: athlete.graph,
+  recommended: athlete.recommended ?? {},
 });
 
 export function AthleteEditorPage() {
@@ -90,12 +94,31 @@ export function AthleteEditorPage() {
   const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(athlete));
   const progress = computeProgress(athlete, requests);
   const doneSkills = athlete.graph.nodes.filter((n) => athlete.completed[n.id]);
+  const possibleXp = totalXp(draft.graph);
+
+  /**
+   * Empfehlungen zu Skills, die es nicht mehr gibt, wuerden sonst ewig
+   * mitgeschleppt — beim Speichern faellt der Rest weg.
+   */
+  const toggleRecommended = (nodeId: string) => {
+    setDraft((current) => {
+      if (!current) return current;
+      const next = { ...current.recommended };
+      if (next[nodeId]) delete next[nodeId];
+      else next[nodeId] = new Date().toISOString();
+      return { ...current, recommended: next };
+    });
+  };
 
   const save = async () => {
     setSaving(true);
     setError(null);
     try {
-      await backend.updateAthlete(athlete.id, draft);
+      const alive = new Set(draft.graph.nodes.map((n) => n.id));
+      const recommended = Object.fromEntries(
+        Object.entries(draft.recommended).filter(([nodeId]) => alive.has(nodeId)),
+      );
+      await backend.updateAthlete(athlete.id, { ...draft, recommended });
       loadedFor.current = null;
       reload();
       // Nach einem Teamwechsel gehoert der Athlet in einen anderen Bereich.
@@ -128,6 +151,15 @@ export function AthleteEditorPage() {
         </Button>
         <Box sx={{ flex: 1 }} />
         {dirty && <Chip size="small" color="warning" label="Ungespeicherte Änderungen" />}
+        <Button
+          startIcon={<PrintIcon />}
+          component="a"
+          href={`/druck/athlet/${athlete.id}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Drucken
+        </Button>
         <Button variant="contained" startIcon={<SaveIcon />} disabled={!dirty || saving} onClick={save}>
           Speichern
         </Button>
@@ -185,6 +217,12 @@ export function AthleteEditorPage() {
               ))}
             </TextField>
             <Chip label={`Level ${progress.level}`} color="primary" />
+            <Tooltip title={`Komplett durchgespielt wären das Level ${levelForXp(possibleXp)}`}>
+              <Chip
+                variant="outlined"
+                label={`${progress.xp} / ${possibleXp} XP`}
+              />
+            </Tooltip>
           </Stack>
 
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
@@ -201,7 +239,7 @@ export function AthleteEditorPage() {
               </IconButton>
             </Tooltip>
             <Tooltip title="Öffnen">
-              <IconButton onClick={() => window.open(`/a/${athlete.token}`, '_blank')}>
+              <IconButton onClick={() => window.open(`/a/${athlete.id}`, '_blank')}>
                 <OpenInNewIcon />
               </IconButton>
             </Tooltip>
@@ -234,6 +272,8 @@ export function AthleteEditorPage() {
         graph={draft.graph}
         accentColor={draft.accentColor}
         onChange={(graph) => setDraft({ ...draft, graph })}
+        recommended={draft.recommended}
+        onToggleRecommended={toggleRecommended}
       />
     </Stack>
   );

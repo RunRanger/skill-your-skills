@@ -3,6 +3,7 @@ import {
   Box,
   Button,
   ButtonGroup,
+  Chip,
   Divider,
   IconButton,
   Paper,
@@ -15,12 +16,19 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
+import BoltIcon from '@mui/icons-material/Bolt';
 import DeleteIcon from '@mui/icons-material/Delete';
 import DownloadIcon from '@mui/icons-material/Download';
+import LinkIcon from '@mui/icons-material/Link';
+import LinkOffIcon from '@mui/icons-material/LinkOff';
+import StarIcon from '@mui/icons-material/Star';
+import StarBorderIcon from '@mui/icons-material/StarBorder';
 import { SkillTreeCanvas } from '../../components/tree/SkillTreeCanvas';
 import { autoLayout } from '../../domain/layout';
-import { boundingBox, edgeId, mergeGraph } from '../../domain/graph';
+import { boundingBox, edgeId, levelForXp, totalXp } from '../../domain/graph';
+import { detachOnEdit, detachedNodes, reattach } from '../../domain/templateSync';
 import { newId } from '../../data/backend';
+import { useQuery } from '../../data/hooks';
 import type { SkillGraph, SkillNode, SkillState } from '../../domain/types';
 import { ImportDialog } from './ImportDialog';
 
@@ -31,11 +39,27 @@ export interface TreeEditorProps {
   onChange: (graph: SkillGraph) => void;
   accentColor?: string;
   height?: number | string;
+  /**
+   * Nur beim Athleten gesetzt: Empfehlungen haengen an der Person, nicht am
+   * Baum. Fehlt der Handler, blendet der Editor die Empfehlungsschaltflaeche
+   * aus — im Template waere sie sinnlos.
+   */
+  recommended?: Record<string, string>;
+  onToggleRecommended?: (nodeId: string) => void;
 }
 
-export function TreeEditor({ graph, onChange, accentColor = '#7c4dff', height = '68vh' }: TreeEditorProps) {
+export function TreeEditor({
+  graph,
+  onChange,
+  accentColor = '#7c4dff',
+  height = '68vh',
+  recommended,
+  onToggleRecommended,
+}: TreeEditorProps) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [importOpen, setImportOpen] = useState(false);
+  const templatesQuery = useQuery((b) => b.listTemplates(), []);
+  const templates = useMemo(() => templatesQuery.data ?? [], [templatesQuery.data]);
 
   const selectedNode = useMemo(
     () => (selectedIds.length === 1 ? graph.nodes.find((n) => n.id === selectedIds[0]) ?? null : null),
@@ -43,6 +67,10 @@ export function TreeEditor({ graph, onChange, accentColor = '#7c4dff', height = 
   );
 
   const highlighted = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const recommendedIds = useMemo(
+    () => new Set(Object.keys(recommended ?? {})),
+    [recommended],
+  );
 
   // Im Editor sind alle Skills gleich dargestellt — Fortschritt gibt es nur pro Athlet.
   const states = useMemo(() => {
@@ -50,6 +78,12 @@ export function TreeEditor({ graph, onChange, accentColor = '#7c4dff', height = 
     graph.nodes.forEach((n) => (map[n.id] = 'available'));
     return map;
   }, [graph.nodes]);
+
+  const xpTotal = useMemo(() => totalXp(graph), [graph]);
+  const loose = useMemo(() => detachedNodes(graph), [graph]);
+  const sourceTemplate = selectedNode?.origin
+    ? templates.find((t) => t.id === selectedNode.origin!.templateId) ?? null
+    : null;
 
   const handleSelectionChange = useCallback((ids: string[]) => setSelectedIds(ids), []);
 
@@ -76,10 +110,24 @@ export function TreeEditor({ graph, onChange, accentColor = '#7c4dff', height = 
     setSelectedIds([node.id]);
   };
 
+  /**
+   * Inhaltliche Aenderungen loesen einen uebernommenen Skill vom Template —
+   * sonst wuerde der naechste Abgleich die Handarbeit wieder ueberschreiben.
+   */
   const updateSelected = (patch: Partial<SkillNode>) => {
     if (!selectedNode) return;
     onChange({
-      nodes: graph.nodes.map((n) => (n.id === selectedNode.id ? { ...n, ...patch } : n)),
+      nodes: graph.nodes.map((n) => (n.id === selectedNode.id ? detachOnEdit(n, patch) : n)),
+      edges: graph.edges,
+    });
+  };
+
+  const relink = () => {
+    if (!selectedNode || !sourceTemplate) return;
+    onChange({
+      nodes: graph.nodes.map((n) =>
+        n.id === selectedNode.id ? reattach(n, sourceTemplate) : n,
+      ),
       edges: graph.edges,
     });
   };
@@ -93,15 +141,6 @@ export function TreeEditor({ graph, onChange, accentColor = '#7c4dff', height = 
       ),
     });
     setSelectedIds([]);
-  };
-
-  const handleImport = (incoming: SkillGraph) => {
-    const box = boundingBox(graph);
-    const incomingBox = boundingBox(incoming);
-    const offset = graph.nodes.length
-      ? { x: box.maxX + 340 - incomingBox.minX, y: box.minY - incomingBox.minY }
-      : { x: 0, y: 0 };
-    onChange(mergeGraph(graph, incoming, { offset, newId }));
   };
 
   return (
@@ -144,6 +183,16 @@ export function TreeEditor({ graph, onChange, accentColor = '#7c4dff', height = 
 
         <Box sx={{ flex: 1 }} />
 
+        <Tooltip title={`Alles zusammen ergibt Level ${levelForXp(xpTotal)}`}>
+          <Chip
+            size="small"
+            color="primary"
+            variant="outlined"
+            icon={<BoltIcon />}
+            label={`${xpTotal} XP gesamt`}
+          />
+        </Tooltip>
+
         <Tooltip title="Auswahl löschen (oder Entf-Taste)">
           <span>
             <IconButton color="error" disabled={!selectedIds.length} onClick={deleteSelected}>
@@ -151,9 +200,6 @@ export function TreeEditor({ graph, onChange, accentColor = '#7c4dff', height = 
             </IconButton>
           </span>
         </Tooltip>
-        <Typography variant="caption" color="text.secondary">
-          Verbinden: von der unteren Kante eines Skills auf die obere Kante eines anderen ziehen.
-        </Typography>
       </Stack>
 
       <Stack direction={{ xs: 'column', lg: 'row' }} spacing={1.5} sx={{ height }}>
@@ -164,6 +210,7 @@ export function TreeEditor({ graph, onChange, accentColor = '#7c4dff', height = 
             states={states}
             accentColor={accentColor}
             highlighted={highlighted}
+            recommended={recommendedIds}
             onSelectionChange={handleSelectionChange}
             onGraphChange={onChange}
           />
@@ -190,12 +237,83 @@ export function TreeEditor({ graph, onChange, accentColor = '#7c4dff', height = 
               <Typography variant="body2" color="text.secondary">
                 {graph.nodes.length} Skills · {graph.edges.length} Verbindungen
               </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {xpTotal} XP insgesamt — komplett durchgespielt Level {levelForXp(xpTotal)}
+              </Typography>
+
+              {loose.length > 0 && (
+                <>
+                  <Divider sx={{ my: 1 }} />
+                  <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+                    <LinkOffIcon fontSize="small" color="warning" />
+                    <Typography variant="body2" color="warning.main">
+                      {loose.length} vom Template gelöst
+                    </Typography>
+                  </Stack>
+                  <Typography variant="caption" color="text.secondary">
+                    Diese Skills wurden hier bearbeitet. Änderungen am Template kommen bei ihnen
+                    nicht mehr an.
+                  </Typography>
+                  <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap', mt: 0.5 }}>
+                    {loose.map((node) => (
+                      <Chip
+                        key={node.id}
+                        size="small"
+                        variant="outlined"
+                        color="warning"
+                        label={`${node.emoji} ${node.title}`}
+                        onClick={() => setSelectedIds([node.id])}
+                      />
+                    ))}
+                  </Stack>
+                </>
+              )}
             </Stack>
           )}
 
           {selectedNode && (
             <Stack spacing={2}>
-              <Typography variant="subtitle1">Skill bearbeiten</Typography>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <Typography variant="subtitle1" sx={{ flex: 1 }}>
+                  Skill bearbeiten
+                </Typography>
+                {selectedNode.origin && (
+                  <Tooltip
+                    title={
+                      selectedNode.detached
+                        ? 'Vom Template gelöst — Änderungen am Template kommen hier nicht mehr an'
+                        : `Verknüpft mit „${sourceTemplate?.name ?? 'Template'}“`
+                    }
+                  >
+                    <Chip
+                      size="small"
+                      variant="outlined"
+                      color={selectedNode.detached ? 'warning' : 'default'}
+                      icon={selectedNode.detached ? <LinkOffIcon /> : <LinkIcon />}
+                      label={selectedNode.detached ? 'Gelöst' : 'Verknüpft'}
+                    />
+                  </Tooltip>
+                )}
+              </Stack>
+
+              {selectedNode.detached && sourceTemplate && (
+                <Button size="small" variant="outlined" startIcon={<LinkIcon />} onClick={relink}>
+                  Wieder ans Template koppeln
+                </Button>
+              )}
+
+              {onToggleRecommended && (
+                <Button
+                  size="small"
+                  variant={recommendedIds.has(selectedNode.id) ? 'contained' : 'outlined'}
+                  color="warning"
+                  startIcon={recommendedIds.has(selectedNode.id) ? <StarIcon /> : <StarBorderIcon />}
+                  onClick={() => onToggleRecommended(selectedNode.id)}
+                >
+                  {recommendedIds.has(selectedNode.id) ? 'Empfehlung aufheben' : 'Als Empfehlung markieren'}
+                </Button>
+              )}
+
               <TextField
                 label="Titel"
                 size="small"
@@ -250,7 +368,16 @@ export function TreeEditor({ graph, onChange, accentColor = '#7c4dff', height = 
         </Paper>
       </Stack>
 
-      <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} onImport={handleImport} />
+      <Typography variant="caption" color="text.secondary">
+        Verbinden: von der unteren Kante eines Skills auf die obere Kante eines anderen ziehen.
+      </Typography>
+
+      <ImportDialog
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        graph={graph}
+        onImport={(next) => onChange(next)}
+      />
     </Stack>
   );
 }

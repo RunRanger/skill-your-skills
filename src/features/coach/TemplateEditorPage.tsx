@@ -7,15 +7,20 @@ import {
   Chip,
   CircularProgress,
   Paper,
+  Snackbar,
   Stack,
   TextField,
   Typography,
   alpha,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import PrintIcon from '@mui/icons-material/Print';
 import SaveIcon from '@mui/icons-material/Save';
 import { useBackend } from '../../data/backendContext';
 import { useQuery } from '../../data/hooks';
+import { newId } from '../../data/backend';
+import { levelForXp, totalXp } from '../../domain/graph';
+import { isEmptySync, syncFromTemplate, templateIdsIn } from '../../domain/templateSync';
 import type { SkillGraph, SkillTemplate } from '../../domain/types';
 import { TreeEditor } from './TreeEditor';
 import { useTeamContext } from './teamRouting';
@@ -44,6 +49,7 @@ export function TemplateEditorPage() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const loadedFor = useRef<string | null>(null);
 
   // Nur beim ersten Laden uebernehmen — spaetere Realtime-Updates duerfen
@@ -59,13 +65,36 @@ export function TemplateEditorPage() {
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(template));
 
+  /**
+   * Speichern zieht die Aenderung sofort in alle Athletenbaeume nach, die aus
+   * diesem Template stammen. Bewusst hier und nicht beim Oeffnen des Athleten:
+   * so sieht der Coach direkt, was seine Aenderung angerichtet hat.
+   */
   const save = async () => {
     setSaving(true);
     setError(null);
     try {
-      await backend.updateTemplate(template.id, draft);
+      const saved = await backend.updateTemplate(template.id, draft);
+      const athletes = await backend.listAthletes();
+      let touched = 0;
+      for (const athlete of athletes) {
+        if (!templateIdsIn(athlete.graph).includes(saved.id)) continue;
+        const report = syncFromTemplate(athlete.graph, saved, athlete.completed, newId);
+        if (isEmptySync(report)) continue;
+        const alive = new Set(report.graph.nodes.map((n) => n.id));
+        const recommended = Object.fromEntries(
+          Object.entries(athlete.recommended ?? {}).filter(([nodeId]) => alive.has(nodeId)),
+        );
+        await backend.updateAthlete(athlete.id, { graph: report.graph, recommended });
+        touched += 1;
+      }
       loadedFor.current = null;
       reload();
+      setToast(
+        touched
+          ? `Gespeichert — ${touched} Athletenbaum${touched === 1 ? '' : 'bäume'} nachgezogen`
+          : 'Gespeichert',
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -81,6 +110,15 @@ export function TemplateEditorPage() {
         </Button>
         <Box sx={{ flex: 1 }} />
         {dirty && <Chip size="small" color="warning" label="Ungespeicherte Änderungen" />}
+        <Button
+          startIcon={<PrintIcon />}
+          component="a"
+          href={`/druck/template/${template.id}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Drucken
+        </Button>
         <Button variant="contained" startIcon={<SaveIcon />} disabled={!dirty || saving} onClick={save}>
           Speichern
         </Button>
@@ -107,8 +145,23 @@ export function TemplateEditorPage() {
         </Stack>
       </Paper>
 
-      <Typography variant="h6">Skill-Tree</Typography>
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+        <Typography variant="h6">Skill-Tree</Typography>
+        <Chip
+          size="small"
+          variant="outlined"
+          color="primary"
+          label={`${totalXp(draft.graph)} XP gesamt · Level ${levelForXp(totalXp(draft.graph))}`}
+        />
+      </Stack>
       <TreeEditor graph={draft.graph} onChange={(graph) => setDraft({ ...draft, graph })} />
+
+      <Snackbar
+        open={Boolean(toast)}
+        autoHideDuration={4000}
+        onClose={() => setToast(null)}
+        message={toast}
+      />
     </Stack>
   );
 }

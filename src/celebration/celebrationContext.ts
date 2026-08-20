@@ -2,7 +2,13 @@ import { createContext, useContext } from 'react';
 
 export interface CelebrateOptions {
   skillTitle: string;
+  /**
+   * Level vor der Bestaetigung. Wird gebraucht, weil ein Skill seit der
+   * XP-Rechnung mehrere Level auf einmal bringen kann — oder gar keins.
+   */
+  fromLevel: number;
   newLevel: number;
+  xpGained: number;
 }
 
 export interface CelebrationContextValue {

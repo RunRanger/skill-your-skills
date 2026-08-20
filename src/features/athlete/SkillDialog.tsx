@@ -18,6 +18,7 @@ import LockIcon from '@mui/icons-material/Lock';
 import SendIcon from '@mui/icons-material/Send';
 import UndoIcon from '@mui/icons-material/Undo';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import StarIcon from '@mui/icons-material/Star';
 import type { Athlete, SkillNode, SkillRequest, SkillState } from '../../domain/types';
 import { parentsOf } from '../../domain/graph';
 import { skillColors } from '../../theme';
@@ -57,6 +58,7 @@ export function SkillDialog({
   if (!skill) return null;
 
   const color = state === 'available' ? athlete.accentColor : skillColors[state];
+  const recommended = Boolean(athlete.recommended?.[skill.id]);
   const missing = parentsOf(athlete.graph, skill.id)
     .filter((id) => !athlete.completed[id])
     .map((id) => athlete.graph.nodes.find((n) => n.id === id)?.title ?? id);
@@ -97,6 +99,9 @@ export function SkillDialog({
                   label={`Bestätigt am ${new Date(athlete.completed[skill.id]).toLocaleDateString('de-DE')}`}
                 />
               )}
+              {recommended && state !== 'done' && (
+                <Chip size="small" icon={<StarIcon />} color="warning" label="Coach-Empfehlung" />
+              )}
             </Stack>
           </Box>
         </Stack>
@@ -104,6 +109,11 @@ export function SkillDialog({
 
       <DialogContent dividers>
         <Stack spacing={2}>
+          {recommended && state !== 'done' && (
+            <Alert severity="info" icon={<StarIcon fontSize="inherit" />}>
+              Dein Coach empfiehlt dir diesen Skill als Nächstes.
+            </Alert>
+          )}
           {skill.description && <Typography>{skill.description}</Typography>}
           {skill.criteria && (
             <Box>
